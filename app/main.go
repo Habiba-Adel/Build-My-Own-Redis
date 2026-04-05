@@ -16,14 +16,16 @@ func main() {
 
 	// Uncomment the code below to pass the first stage
 	//
-	// l, err := net.Listen("tcp", "0.0.0.0:6379")
-	// if err != nil {
-	// 	fmt.Println("Failed to bind to port 6379")
-	// 	os.Exit(1)
-	// }
-	// _, err = l.Accept()
-	// if err != nil {
-	// 	fmt.Println("Error accepting connection: ", err.Error())
-	// 	os.Exit(1)
-	// }
+	l, err := net.Listen("tcp", "0.0.0.0:6379")//the listen will create the socket and making bbind (which is define the ip+port of the socket) and then listen
+	if err != nil {
+		//and if there is error happened here it may be cause of problem in the network/port is used in another thing
+		fmt.Println("Failed to bind to port 6379")
+		os.Exit(1)
+	}
+	//and then here i tell everyone that i am waiting connections 
+	_, err = l.Accept()
+	if err != nil {
+		fmt.Println("Error accepting connection: ", err.Error())
+		os.Exit(1)
+	}
 }
