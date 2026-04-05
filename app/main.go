@@ -11,21 +11,36 @@ var _ = net.Listen
 var _ = os.Exit
 
 func main() {
-	// You can use print statements as follows for debugging, they'll be visible when running tests.
-	fmt.Println("Logs from your program will appear here!")
+	// // You can use print statements as follows for debugging, they'll be visible when running tests.
+ fmt.Println("Logs from your program will appear here!")
 
-	// Uncomment the code below to pass the first stage
-	//
-	l, err := net.Listen("tcp", "0.0.0.0:6379")//the listen will create the socket and making bbind (which is define the ip+port of the socket) and then listen
-	if err != nil {
-		//and if there is error happened here it may be cause of problem in the network/port is used in another thing
-		fmt.Println("Failed to bind to port 6379")
-		os.Exit(1)
-	}
-	//and then here i tell everyone that i am waiting connections 
-	_, err = l.Accept()
-	if err != nil {
-		fmt.Println("Error accepting connection: ", err.Error())
-		os.Exit(1)
-	}
+//now the second stage is to make RESPOND TO PING 
+//lets first think about steps and break down them to can start thinking about how we can implement it
+l,err := net.Listen("tcp","0.0.0.0:6379")//IN ALL GO STANDARD LIBRARY THE FIRST CHARACTER IS UPPER CASE
+if err != nil {
+	fmt.Println("failed to bind to port 6379")
+	os.Exit(1)
+}
+
+//and the accept here meaning i accpet this active cconnection from the client so i can easily see the content of this connection
+conn,err :=l.Accept()
+if err !=nil {
+	fmt.Println("error accepting connection : ",err.Error())
+	os.Exit(1)
+}
+//we do not need to read the incomming command too cause we will not use it here
+//hardcode a +PONG\r\n response, regardless of the incoming command this is the required task so we will not check about the command now in all cases we will send it back
+// we will need to prepare the response and cause we will send it in the netowrk so we will not send it as string object
+//so we will need to make serilization according to the application protocol we define it togather which is the RESP here 
+
+/*
+serlization here : convert from objects into bytes to can send the data in the network 
+and the deserlization is the vice versa and here casue as server we will send so we need to make SERLIZATION
+*/
+//and then the last thing we will send this encoded message as stream of bits according this connection
+
+//first we will need to convert from the string we have into bytes cause write function accept bytes only
+b:=[]byte("+PONG\r\n")
+conn.Write(b)
+
 }
