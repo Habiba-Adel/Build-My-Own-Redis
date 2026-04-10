@@ -351,6 +351,14 @@ if !exists {
 			}
 			count=countInt
 		}
+		if count ==1 {
+			removedItem:= value.listValue[0]//here we will take the first item in the list and add it to the removed items list
+			value.listValue= value.listValue[1:]//here we will remove the first item from the list by taking the sublist from the index 1 to the end of the list
+			db[listKey]=value//and then we will update the value in the map after removing the item
+			mu.Unlock()
+			conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(removedItem),removedItem)))
+			continue
+		}
 		//and then we will need to check if the count is bigger than the list size or no
 		if count>len(value.listValue) {
 			count=len(value.listValue)
