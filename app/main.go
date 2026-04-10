@@ -290,8 +290,7 @@ if !exists {
 	}
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(db[listKey].listValue))))		
-}
- else {
+} else {
 	if value.keyType!="list" {
 		mu.Unlock()
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
