@@ -40,7 +40,10 @@ and the deserlization is the vice versa and here casue as server we will send so
 //and then the last thing we will send this encoded message as stream of bits according this connection
 
 //first we will need to convert from the string we have into bytes cause write function accept bytes only
+
+//here we just need to make loop to keep getting commands from the same connection and all of them will be answered by the same result
+for{
 b:=[]byte("+PONG\r\n")
 conn.Write(b)
-
+}
 }
