@@ -369,7 +369,7 @@ if !exists {
 		            }
 		            conn.Write([]byte(response))
 					continue
-				} else if len(splitted)==8 {
+				} else if len(splitted)==9 {
 					//so here coming the another case which have start and end index to delete them from the list 
 					startIndex, err := strconv.Atoi(splitted[6])
 					if err != nil {
@@ -377,7 +377,7 @@ if !exists {
 						conn.Write([]byte("-ERR invalid start index\r\n"))
 						continue
 					}
-					endIndex, err := strconv.Atoi(splitted[8])
+					endIndex, err := strconv.Atoi(splitted[9])
 					if err != nil {
 						mu.Unlock()
 						conn.Write([]byte("-ERR invalid end index\r\n"))
