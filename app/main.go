@@ -172,14 +172,20 @@ if !exists || (!value.valueexpire.expireTime.IsZero() && time.Now().After(value.
 }
 
 } else if (command=="RPUSH"){
+//13- the new update that needed to be done here is to adding the option of when creating and appending to add muliple items rather than just one item
+
 //11- here we just for this stage we will take list name and just one single item and if the list is not existed we create it and put the item into it and return in the end the number of items on it
 listKey:= splitted[4]
-listValue:= splitted[6]
+// listValue:= splitted[6]
 //here we will need to lock the mutex cause we will write in the map
 mu.Lock()
 value,exists := db[listKey]
 if !exists {
-	db[listKey]=ValueType{keyType:"list",listValue:[]string{listValue}}
+	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it 
+	for i:=6;i<len(splitted);i+=2 {
+    newItem:= splitted[i]
+	db[listKey]=ValueType{keyType:"list",listValue: append(db[listKey].listValue,newItem)}
+	}
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",1)))		
 } else {
@@ -189,12 +195,19 @@ if value.keyType!="list" {
 		mu.Unlock()
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
 } else {
+	//the same thing will happened here is by using the for loop 
+	for i:=6;i<len(splitted);i+=2 {
+	listValue:= splitted[i]
 	value.listValue= append(value.listValue,listValue)
 	db[listKey]=value
+	}
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))
 }
 }
+
+
+
 }
 
 }//for loop
