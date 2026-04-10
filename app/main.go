@@ -26,7 +26,7 @@ var _ = os.Exit
 
 func main() {
 	// // You can use print statements as follows for debugging, they'll be visible when running tests.
- fmt.Println("Logs from your program will appear here!")
+fmt.Println("Logs from your program will appear here!")
 
 //now the second stage is to make RESPOND TO PING 
 //lets first think about steps and break down them to can start thinking about how we can implement it
@@ -57,7 +57,11 @@ and the deserlization is the vice versa and here casue as server we will send so
 
 //here we just need to make loop to keep getting commands from the same connection and all of them will be answered by the same result
 //6-now in the previous line we tell all persons that we accept any requests so each time there is request coming will enter this loop and we will make to it its own conn
-for{
+
+//8- we need to define the database in global to the server not in each client request and do not forget to make the muteux 
+db := make(map[string]string)
+
+for {
 conn,err :=l.Accept()
 if err !=nil {
 fmt.Println("error accepting connection : ",err.Error())
@@ -86,7 +90,6 @@ splitted := strings.Split(asString,"\r\n")
 
 command:= splitted[2]
 command= strings.ToUpper(command)//and that all redis commands is case insensitive so we need to  handle it
-db := make(map[string]string)
 
 if(command=="PING"){
 //7- so here we will send normally the encoded pong response
@@ -118,13 +121,14 @@ if !exists {
 	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(value),value)))
 }
 
-}(conn)
-
 }
 
+}//for loop
+
+}(conn)// go
+
+}//for bigger for loop
 
 
-}
-}
 
-}
+}//for main method
