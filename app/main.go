@@ -180,15 +180,18 @@ mu.Lock()
 value,exists := db[listKey]
 if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{listValue}}
+	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",1)))		
 } else {
 //if it is already existed so there is 2 options that this key is existed as string valuetype for example and i want to add it again the same key but as list type
 //or the second option that it is already existed so i need to add new item in the same list and return the len of the list
 if value.keyType!="list" {
+		mu.Unlock()
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
 } else {
 	value.listValue= append(value.listValue,listValue)
 	db[listKey]=value
+	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))
 }
 }
