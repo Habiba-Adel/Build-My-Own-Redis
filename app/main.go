@@ -208,6 +208,46 @@ if value.keyType!="list" {
 
 
 
+} else if (command=="LRANGE"){
+	//14- here we take in the index 6 and index 8 the start and the end of the loop that will retrieve on the key list and return each item  in between 
+listKey:= splitted[4]
+startIndexStr:= splitted[6]
+endIndexStr:= splitted[8]
+//then converting the start,end indexes from string into int to can use them as range in in the loop
+startIndex, err := strconv.Atoi(startIndexStr)
+if err != nil {
+	conn.Write([]byte("-ERR invalid start index\r\n"))
+	//mu.Unlock()
+	//return
+}
+endIndex, err := strconv.Atoi(endIndexStr)
+if err != nil {
+	conn.Write([]byte("-ERR invalid end index\r\n"))
+	//mu.Unlock()
+	//return
+}
+//until now i didnot use the mutex because until now i didnot get dealing with the shared resource 
+mu.Lock()
+value,exists := db[listKey] // this only the part i need the mutex on it 
+mu.Unlock()
+if !exists {
+	conn.Write([]byte("*0\r\n"))	
+} else {
+	if value.keyType!="list" {
+		conn.Write([]byte("-ERR wrong type of value\r\n"))
+	} else {
+		//here we need to check the start and end indexes if they are valid or no and also if the end index is bigger than the list size or no
+		listLen:= len(value.listValue)
+		if endIndex>=listLen || startIndex<0 || endIndex<0 || startIndex>=listLen || startIndex>endIndex {
+				conn.Write([]byte("-ERR invalid start or end index\r\n"))
+		}
+		//and then can start making the loop to retrieve 
+		for i:=startIndex;i<=endIndex;i++ {
+			item:= value.listValue[i]
+			conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(item),item)))
+		}
+	}
+}
 }
 
 }//for loop
