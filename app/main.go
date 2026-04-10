@@ -320,6 +320,7 @@ if !exists {
 		conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))		
 	}
 }
+}
 
 }//for loop
 
