@@ -235,7 +235,7 @@ if !exists {
 	return
 } else {
 	if value.keyType!="list" {
-		conn.Write([]byte("-ERR wrong type of value\r\n"))y
+		conn.Write([]byte("-ERR wrong type of value\r\n"))
 		return
 	} else {
 		//here we need to check the start and end indexes if they are valid or no and also if the end index is bigger than the list size or no
