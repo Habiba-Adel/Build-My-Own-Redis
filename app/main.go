@@ -6,13 +6,29 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
+	"strconv"
 	
 )
 
+//----------------- all defined structs -----------------------
+type ValueWithExpire struct {
+	value string
+	expireTime time.Time
+}
+
+
+
+
+//----------------- all global variables -----------------------
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
 
+
+
+
+//----------------- all defined functions -----------------------
 // func RESP_parser(buf []byte) (string [], error) {
 // 	// This is a very basic RESP parser that only handles simple commands like PING and ECHO.
 // 	// It assumes the input is well-formed and does not handle all edge cases or RESP types.
@@ -60,10 +76,11 @@ and the deserlization is the vice versa and here casue as server we will send so
 //6-now in the previous line we tell all persons that we accept any requests so each time there is request coming will enter this loop and we will make to it its own conn
 
 //8- we need to define the database in global to the server not in each client request and do not forget to make the muteux 
-db := make(map[string]string)//here we define the shared resource
+//9-now there is option in set to sore for each key the expire time to it so i need to store it with the value too which will make the key string and the value pair the first is the value andd the second is the expire time
+db := make(map[string]ValueWithExpire)//here we define the shared resource
+
 //now lets define the mutex that will protect this shared resource
 var mu sync.Mutex
-
 
 for {
 conn,err :=l.Accept()
@@ -112,9 +129,21 @@ conn.Write(b)
 	mu.Lock()
 	key:= splitted[4]
 	value:= splitted[6]
-    db[key]=value
+	//9- now we need to check if there is expire time option included or no and it is also case insensitive so we will need to check it in upper case
+	if len(splitted)>8 && strings.ToUpper(splitted[8])=="PX" {
+        expireSeconds :=splitted[10]//cause in px option it is already sent it in milliseonds 
+		expireSecondsInt, err := strconv.Atoi(expireSeconds)
+		if err != nil {
+			fmt.Println("invalid expire time:", err)
+		}
+		db[key]=ValueWithExpire{value:value,expireTime:time.Now().Add(time.Duration(expireSecondsInt) * time.Millisecond)}//here we convert the string into integer to can add 
+	    mu.Unlock()
+
+		} else {
+    db[key]=ValueWithExpire{value:value,expireTime:time.Time{}}//here we will store the value without expire time in the map which is 0 value
 	 mu.Unlock()
-	conn.Write([]byte("+OK\r\n"))
+	}
+		conn.Write([]byte("+OK\r\n"))
 
 } else if (command=="GET"){
 //here we just will access the key and getting the value but there is option that there is no key in this name so we will need to check
@@ -124,10 +153,12 @@ mu.Lock()
 key:= splitted[4]
 value,exists := db[key]
 mu.Unlock()
-if !exists {
+if !exists || (!value.expireTime.IsZero() && time.Now().After(value.expireTime)) {
 	conn.Write([]byte("$-1\r\n"))
 } else {
-	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(value),value)))
+	//now here the checking of the expire time coming so first we need to check if it isnot equal 0 or no
+	
+	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(value.value),value.value)))
 }
 
 }
