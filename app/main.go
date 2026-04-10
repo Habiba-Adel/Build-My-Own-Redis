@@ -251,10 +251,11 @@ if !exists {
 		if endIndex<0 {
 			endIndex=listLen+endIndex
 		}
+
 		if endIndex>=listLen {
 			endIndex=listLen-1
 		}
-		if startIndex>=listLen || startIndex>endIndex {
+		if startIndex<0 ||endIndex<0 ||startIndex>=listLen || startIndex>endIndex {
 				conn.Write([]byte("*0\r\n"))
                 continue		
 }
