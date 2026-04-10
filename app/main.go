@@ -339,7 +339,7 @@ if !exists {
 				conn.Write([]byte("$-1\r\n"))
 			} else {
 				//here we will need to get the first item and then remove it from the list and then return it
-				if len(splitted)==6 {
+				if len(splitted)==7 {
 					//so it means the case of deleting multiple items so we will put them in array and return them 
 					countToDelete, err := strconv.Atoi(splitted[6])
 					if err != nil {
@@ -377,7 +377,7 @@ if !exists {
 						conn.Write([]byte("-ERR invalid start index\r\n"))
 						continue
 					}
-					endIndex, err := strconv.Atoi(splitted[9])
+					endIndex, err := strconv.Atoi(splitted[8])
 					if err != nil {
 						mu.Unlock()
 						conn.Write([]byte("-ERR invalid end index\r\n"))
