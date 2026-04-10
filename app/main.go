@@ -186,14 +186,14 @@ if !exists {
 //or the second option that it is already existed so i need to add new item in the same list and return the len of the list
 if value.keyType!="list" {
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
-else {
+} else {
 	value.listValue= append(value.listValue,listValue)
 	db[listKey]=value
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))
 }
 }
 }
-}
+
 }//for loop
 
 }(conn)// go
