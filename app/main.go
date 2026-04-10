@@ -214,7 +214,7 @@ if value.keyType!="list" {
 var result []string
 if len(splitted)<9 {
 	conn.Write([]byte("*0\r\n"))
-	return
+	continue
 }
 listKey:= splitted[4]
 startIndexStr:= splitted[6]
@@ -223,12 +223,12 @@ endIndexStr:= splitted[8]
 startIndex, err := strconv.Atoi(startIndexStr)
 if err != nil {
 	conn.Write([]byte("*0\r\n"))
-    return
+    continue
 }
 endIndex, err := strconv.Atoi(endIndexStr)
 if err != nil {
 	conn.Write([]byte("*0\r\n"))
-    return
+    continue
 }
 //until now i didnot use the mutex because until now i didnot get dealing with the shared resource 
 mu.Lock()
@@ -236,11 +236,11 @@ value,exists := db[listKey] // this only the part i need the mutex on it
 mu.Unlock()
 if !exists {
 	conn.Write([]byte("*0\r\n"))	
-	return
+	continue
 } else {
 	if value.keyType!="list" {
 		conn.Write([]byte("-ERR wrong type of value\r\n"))
-		return
+		continue
 	} else {
 		//here we need to check the start and end indexes if they are valid or no and also if the end index is bigger than the list size or no
 		listLen:= len(value.listValue)
@@ -249,7 +249,7 @@ if !exists {
 		}
 		if  startIndex<0 || endIndex<0 || startIndex>=listLen || startIndex>endIndex {
 				conn.Write([]byte("*0\r\n"))
-                return		
+                continue		
 }
 		//and then can start making the loop to retrieve 
 		for i:=startIndex;i<=endIndex;i++ {
@@ -262,7 +262,7 @@ if !exists {
 			response += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)//sprintf here for concatenating strings
 		}
 		conn.Write([]byte(response))
-		return
+		
 	}
 }
 }
