@@ -67,7 +67,7 @@ os.Exit(1)
 //6- there is a note here that now each conn can send multiple commands so inside this function too we need to make for loop infinite 
 go func(conn net.Conn){
 //5-first thing we need to read first what the client send and here in the reading we will read data so we will need to store it here coming the need to make buffer array of bytes its size 1024 to stote the coming data on it to using it later
-for{
+for {
 // conn.Read(make([]byte,1024))
 //7- here we will need the sent data so we need to store it in its seperate variable to can access it
 buf := make([]byte,1024)//buffer to store on it the coming data
@@ -125,4 +125,6 @@ if !exists {
 
 
 }
+}
+
 }
