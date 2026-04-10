@@ -212,6 +212,10 @@ if value.keyType!="list" {
 	//14- here we take in the index 6 and index 8 the start and the end of the loop that will retrieve on the key list and return each item  in between 
 	//on it the return must be RESP ARRAY not just one string value and that what gives me wrong answer when submitted
 var result []string
+if len(splitted)<8 {
+	conn.Write([]byte("*0\r\n"))
+	return
+}
 listKey:= splitted[4]
 startIndexStr:= splitted[6]
 endIndexStr:= splitted[8]
