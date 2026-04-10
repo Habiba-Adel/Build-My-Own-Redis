@@ -251,7 +251,10 @@ if !exists {
 		if endIndex<0 {
 			endIndex=listLen+endIndex
 		}
-
+//as this condition must be handled when display in positive indcies the same must happened for the startindex but in the case of display in negative indcies
+        if startIndex<0 {
+			startIndex=0
+		}
 		if endIndex>=listLen {
 			endIndex=listLen-1
 		}
