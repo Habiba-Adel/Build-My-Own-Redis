@@ -328,7 +328,8 @@ if !exists {
 	value,exists := db[listKey]
 	if !exists {
 		mu.Unlock()
-		conn.Write([]byte("$-1\r\n"))
+		conn.Write([]byte("*0\r\n"))//cause it is expected empty array not bullek string 
+		continue
 	} else {
 		if value.keyType!="list" {
 			mu.Unlock()
@@ -336,7 +337,7 @@ if !exists {
 		} else {
 			if len(value.listValue)==0 {
 				mu.Unlock()
-				conn.Write([]byte("$-1\r\n"))
+				conn.Write([]byte("*0\r\n"))
 			} else {
 				//here we will need to get the first item and then remove it from the list and then return it
 				if len(splitted)==7 {
@@ -369,7 +370,7 @@ if !exists {
 		            }
 		            conn.Write([]byte(response))
 					continue
-				} else if len(splitted)==9 {
+				} else if len(splitted)==9 {//okay there is thing here that cause an error is len is 1 based so the number must be index +1
 					//so here coming the another case which have start and end index to delete them from the list 
 					startIndex, err := strconv.Atoi(splitted[6])
 					if err != nil {
