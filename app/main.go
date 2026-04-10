@@ -18,7 +18,7 @@ func main() {
 //lets first think about steps and break down them to can start thinking about how we can implement it
 l,err := net.Listen("tcp","0.0.0.0:6379")//IN ALL GO STANDARD LIBRARY THE FIRST CHARACTER IS UPPER CASE
 if err != nil {
-	fmt.Println("failed to bind to port 6379")
+	fmt.Println("failed to bind to port 6379",err.Error())
 	os.Exit(1)
 }
 
@@ -54,7 +54,16 @@ os.Exit(1)
 go func(conn net.Conn){
 //5-first thing we need to read first what the client send and here in the reading we will read data so we will need to store it here coming the need to make buffer array of bytes its size 1024 to stote the coming data on it to using it later
 for{
-conn.Read(make([]byte,1024))
+// conn.Read(make([]byte,1024))
+//7- here we will need the sent data so we need to store it in its seperate variable to can access it
+buf := make([]byte,1024)//buffer to store on it the coming data
+n,err := conn.Read(buf)//then read from the connection and load it into the buffer
+if err != nil {//just small checking there there is nothing wrong happened
+	fmt.Println("error reading data from connection : ",err.Error())
+	os.Exit(1)
+}
+//7- now i just want to print the coming data to can imaging in which way i have
+fmt.Println("data coming from client : ",string(buf[:n]))
 //and then after reading whatever teh sending command in this connection we will send back the pong
 b:=[]byte("+PONG\r\n")
 conn.Write(b)
