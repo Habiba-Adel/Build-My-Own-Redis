@@ -43,6 +43,9 @@ and the deserlization is the vice versa and here casue as server we will send so
 
 //here we just need to make loop to keep getting commands from the same connection and all of them will be answered by the same result
 for{
+//first thing we need to read first what the client send 
+conn.Read(make([]byte,1024))
+//and then after reading whatever teh sending command in this connection we will send back the pong
 b:=[]byte("+PONG\r\n")
 conn.Write(b)
 }
