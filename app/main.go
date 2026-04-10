@@ -182,7 +182,7 @@ mu.Lock()
 value,exists := db[listKey]
 if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it 
-	for i:=6;i<len(splitted);i+=2 {
+	for i:=6;i<=len(splitted);i+=2 {
     newItem:= splitted[i]
 	db[listKey]=ValueType{keyType:"list",listValue: append(db[listKey].listValue,newItem)}
 	}
@@ -196,7 +196,7 @@ if value.keyType!="list" {
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
 } else {
 	//the same thing will happened here is by using the for loop 
-	for i:=6;i<len(splitted);i+=2 {
+	for i:=6;i<=len(splitted);i+=2 {
 	listValue:= splitted[i]
 	value.listValue= append(value.listValue,listValue)
 	db[listKey]=value
