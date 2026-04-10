@@ -5,11 +5,24 @@ import (
 	"net"
 	"os"
 	"strings"
+	
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
+
+// func RESP_parser(buf []byte) (string [], error) {
+// 	// This is a very basic RESP parser that only handles simple commands like PING and ECHO.
+// 	// It assumes the input is well-formed and does not handle all edge cases or RESP types.
+// 	parts := strings.Split(string(buf), "\r\n")
+// 	if len(parts) < 3 {
+// 		return []string{}, fmt.Errorf("invalid RESP format")
+// 	}
+// 	command := strings.ToUpper(parts[2])
+// 	return []string{command}, nil
+// }
+
 
 func main() {
 	// // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -70,20 +83,41 @@ fmt.Println("data coming from client : ",asString)
 splitted := strings.Split(asString,"\r\n")
 //7- now the index 0 is the number of arguments was sent in this command and then the last one is the index 1 is the size of the first argument and then index 2 is the argument which is the command itself and so on
 //7- but first to make the things more professional i still needing to check what is the command 
-if(splitted[2]=="PING"){
+
+command:= splitted[2]
+command= strings.ToUpper(command)//and that all redis commands is case insensitive so we need to  handle it
+db := make(map[string]string)
+
+if(command=="PING"){
 //7- so here we will send normally the encoded pong response
 //and then after reading whatever the sending command in this connection we will send back the pong
-
 b:=[]byte("+PONG\r\n")
 conn.Write(b)
-} else if (splitted[2]=="ECHO"){
+
+} else if (command=="ECHO"){
 //7- here we will take normally the sent message and make it encoded and that by adding the already defined pattern into this message and sending it back
 echoMessage:= splitted[4]
 b:=[]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(echoMessage),echoMessage))
 conn.Write(b)
-}
+} 
+else if (command=="SET"){
+	//8- here we will take the key value and will need to stote it in the map and then return ok in encoded way
+	key:= splitted[4]
+	value:= splitted[6]
+    db[key]=value
+	conn.Write([]byte("+OK\r\n"))
 
 }
+else if (command=="GET"){
+//here we just will access the key and getting the value but there is option that there is no key in this name so we will need to check
+key:= splitted[4]
+value,exists := db[key]
+if !exists {
+	conn.Write([]byte("$-1\r\n"))
+} else {
+	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(value),value)))
+}
+
 }(conn)
 
 }
