@@ -276,6 +276,36 @@ if !exists {
 		
 	}
 }
+} else if (command=="LPUSH") {
+// we will make exactly the same thing as rpush but instead of append is to make prepend and i will make it duplicate here and will handle it by putting it in function and boolean in refactoring phase
+listKey:= splitted[4]
+mu.Lock()
+value,exists := db[listKey]
+if !exists {
+	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it
+	for i:=6;i<len(splitted);i+=2 {
+	newItem:= splitted[i]
+	//here the difference in the using the append if we change the order here to put the new item first and then the list but as individuals items cause using ... that will make prepend as we want 
+	db[listKey]=ValueType{keyType:"list",listValue: append([]string{newItem},db[listKey].listValue...)}//here we will make prepend by putting the new item in the first of the list and then adding the rest of the list after it 
+	}
+	mu.Unlock()
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(db[listKey].listValue))))		
+}
+ else {
+	if value.keyType!="list" {
+		mu.Unlock()
+	conn.Write([]byte("-ERR wrong type of value\r\n"))	
+} else {
+	//the same thing will happened here is by using the for loop 
+	for i:=6;i<len(splitted);i+=2 {
+	newItem:= splitted[i]
+	value.listValue= append([]string{newItem},value.listValue...)//here we will make prepend by putting the new item in the first of the list and then adding the rest of the list after it
+	db[listKey]=value
+	}
+	mu.Unlock()
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))	
+}
+ }
 }
 
 }//for loop
