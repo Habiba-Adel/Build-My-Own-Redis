@@ -323,113 +323,56 @@ if !exists {
 } else if (command=="LPOP") {
 	//here we will just remove the first item in the list of the keylist we will get if it is existed
 	//now here if there is no any items after the keylist name so this code still good but it can existed just one number which means the number of items to be deleted and can be existed 2 numbers which are teh start and the end date which will lead to the same behavior as before
-	listKey:= splitted[4]
-	mu.Lock()
-	value,exists := db[listKey]
-	if !exists {
+	//يتم غباء مره اخري و القعده في ايرور نص ساعه عشان قريت حاجه غلط
+listKey:= splitted[4]
+mu.Lock()
+value,exists := db[listKey]
+if !exists {
+	mu.Unlock()
+	conn.Write([]byte("$-1\r\n"))
+} else {
+	if value.keyType!="list" {
 		mu.Unlock()
-		conn.Write([]byte("*0\r\n"))//cause it is expected empty array not bullek string 
-		continue
+		conn.Write([]byte("-ERR wrong type of value\r\n"))
 	} else {
-		if value.keyType!="list" {
+		if len(value.listValue)==0 {
 			mu.Unlock()
-			conn.Write([]byte("-ERR wrong type of value\r\n"))
-		} else {
-			if len(value.listValue)==0 {
+			conn.Write([]byte("$-1\r\n"))
+		}
+		//here there is just 2 cases in the lpop that having count or without and the count will be default =1
+		count:=1
+		if len(splitted)>6 {
+			countStr:= splitted[6]
+			countInt, err := strconv.Atoi(countStr)
+			if err != nil {
 				mu.Unlock()
-				conn.Write([]byte("*0\r\n"))
-			} else {
-				//here we will need to get the first item and then remove it from the list and then return it
-				if len(splitted)==7 {
-					//so it means the case of deleting multiple items so we will put them in array and return them 
-					countToDelete, err := strconv.Atoi(splitted[6])
-					if err != nil {
-						mu.Unlock()
-						conn.Write([]byte("-ERR invalid number of items to delete\r\n"))
-						continue
-					}
-					if countToDelete<=0 {
-						mu.Unlock()
-						conn.Write([]byte("-ERR number of items to delete must be positive\r\n"))
-						continue
-					}
-					if countToDelete>len(value.listValue) {
-						countToDelete=len(value.listValue)
-					}
-					var deletedItems []string
-					for i:=0;i<countToDelete;i++ {
-						deletedItems= append(deletedItems,value.listValue[i])
-					}
-					value.listValue= value.listValue[countToDelete:]//removing the first n items by slicing the list from the n item to the end
-					db[listKey]=value
-					mu.Unlock()
-					//and then we need to send this result as RESP array so we will need to prepare it in the right format 
-		            response := fmt.Sprintf("*%d\r\n", len(deletedItems))//putting the length of the array first and then each item as normal
-		            for _, item := range deletedItems {
-			            response += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)//sprintf here for concatenating strings
-		            }
-		            conn.Write([]byte(response))
-					continue
-				} else if len(splitted)==9 {//okay there is thing here that cause an error is len is 1 based so the number must be index +1
-					//so here coming the another case which have start and end index to delete them from the list 
-					startIndex, err := strconv.Atoi(splitted[6])
-					if err != nil {
-						mu.Unlock()
-						conn.Write([]byte("-ERR invalid start index\r\n"))
-						continue
-					}
-					endIndex, err := strconv.Atoi(splitted[8])
-					if err != nil {
-						mu.Unlock()
-						conn.Write([]byte("-ERR invalid end index\r\n"))
-						continue
-					}
-					listLen:= len(value.listValue)
-					//just to solve the stage of deleting the range but by using negative indcies we just need to apply just small formula to convert it into postivie indcies to make the rest of the code applicable
-					if startIndex<0 {
-						startIndex=listLen+startIndex
-					}
-					if endIndex<0 {
-						endIndex=listLen+endIndex
-					}
-					//as this condition must be handled when display in positive indcies the same must happened for the startindex but in the case of display in negative indcies
-					if startIndex<0 {
-						startIndex=0
-					}
-					if endIndex>=listLen {
-						endIndex=listLen-1
-					}
-					if startIndex<0 ||endIndex<0 ||startIndex>=listLen || startIndex>endIndex {
-						mu.Unlock()
-						conn.Write([]byte("*0\r\n"))
-						continue		
-					}
-					var deletedItems []string
-					for i:=startIndex;i<=endIndex;i++ {
-						deletedItems= append(deletedItems,value.listValue[i])
-					}
-					//removing the items in the range by slicing the list from the start to the start index and then adding the rest of the list after the end index
-					value.listValue= append(value.listValue[:startIndex],value.listValue[endIndex+1:]...)
-					db[listKey]=value
-					mu.Unlock()
-					//and then we need to send this result as RESP array so we will need to prepare it in the right format 
-		            response := fmt.Sprintf("*%d\r\n", len(deletedItems))//putting the length of the array first and then each item as normal
-		            for _, item := range deletedItems {
-			            response += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)//sprintf here for concatenating strings
-		            }
-		            conn.Write([]byte(response))
-					continue
-				}else{
-                firstItem:= value.listValue[0]
-				value.listValue= value.listValue[1:]//removing the first item by slicing the list from the second item to the end
-				db[listKey]=value
-				mu.Unlock()
-				conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(firstItem),firstItem)))	
-				}
-				
+				conn.Write([]byte("$-1\r\n"))
+				continue
 			}
-		}	
+			count=countInt
+		}
+		//and then we will need to check if the count is bigger than the list size or no
+		if count>len(value.listValue) {
+			count=len(value.listValue)
+		}
+		//and then we will need to make the loop to remove the items and return them 
+		var removedItems []string
+		for i:=0;i<count;i++ {
+			removedItems= append(removedItems,value.listValue[0])//here we will take the first item in the list and add it to the removed items list
+			value.listValue= value.listValue[1:]//here we will remove the first item from the list by taking the sublist from the index 1 to the end of the list
+		}
+		db[listKey]=value//and then we will update the value in the map after removing the items
+		mu.Unlock()
+		//and then we need to send this removed items as RESP array so we will need to prepare it in the right format 
+		response := fmt.Sprintf("*%d\r\n", len(removedItems))//putting the length of the array first and then each item as normal
+		for _, item := range removedItems {
+			response += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)//sprintf here for concatenating strings
+		}
+		conn.Write([]byte(response))
 	}	
+}
+
+	
 }
 
 }//for loop
