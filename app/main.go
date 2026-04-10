@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 	
 )
 
@@ -59,7 +60,10 @@ and the deserlization is the vice versa and here casue as server we will send so
 //6-now in the previous line we tell all persons that we accept any requests so each time there is request coming will enter this loop and we will make to it its own conn
 
 //8- we need to define the database in global to the server not in each client request and do not forget to make the muteux 
-db := make(map[string]string)
+db := make(map[string]string)//here we define the shared resource
+//now lets define the mutex that will protect this shared resource
+var mu sync.Mutex
+
 
 for {
 conn,err :=l.Accept()
@@ -105,16 +109,23 @@ conn.Write(b)
 } 
 else if (command=="SET"){
 	//8- here we will take the key value and will need to stote it in the map and then return ok in encoded way
+	//here we will need to lock and unlock
+	mu.Lock()
 	key:= splitted[4]
 	value:= splitted[6]
     db[key]=value
+	 mu.Unlock()
 	conn.Write([]byte("+OK\r\n"))
 
 }
 else if (command=="GET"){
 //here we just will access the key and getting the value but there is option that there is no key in this name so we will need to check
+//here in get we just reading so are we need to lock the mutex here?
+//the answer is yes because maybe there is another connection is writing now in the same time we want to read
+mu.Lock()
 key:= splitted[4]
 value,exists := db[key]
+mu.Unlock()
 if !exists {
 	conn.Write([]byte("$-1\r\n"))
 } else {
@@ -122,7 +133,6 @@ if !exists {
 }
 
 }
-
 }//for loop
 
 }(conn)// go
