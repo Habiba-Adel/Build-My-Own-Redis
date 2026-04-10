@@ -18,6 +18,16 @@ type ValueWithExpire struct {
 }
 
 
+//this struct will be having all value types the glocal database hash map may have
+type ValueType struct {
+//but how we will know which type this value is ? we understand that both existed but just checking if one of them not null so it is not really good logic which will make us define just sring to store on it the key type
+
+keyType string//this is to know which type this value is
+valueexpire ValueWithExpire//this is for the simple string type
+listValue []string//this is for the lists
+//here we can add more types like set and hash and so on 
+}
+
 
 
 //----------------- all global variables -----------------------
@@ -77,7 +87,7 @@ and the deserlization is the vice versa and here casue as server we will send so
 
 //8- we need to define the database in global to the server not in each client request and do not forget to make the muteux 
 //9-now there is option in set to sore for each key the expire time to it so i need to store it with the value too which will make the key string and the value pair the first is the value andd the second is the expire time
-db := make(map[string]ValueWithExpire)//here we define the shared resource
+db := make(map[string]ValueType)//here we define the shared resource
 
 //now lets define the mutex that will protect this shared resource
 var mu sync.Mutex
@@ -112,18 +122,18 @@ splitted := strings.Split(asString,"\r\n")
 command:= splitted[2]
 command= strings.ToUpper(command)//and that all redis commands is case insensitive so we need to  handle it
 
-if(command=="PING"){
+if(command=="PING") {
 //7- so here we will send normally the encoded pong response
 //and then after reading whatever the sending command in this connection we will send back the pong
 b:=[]byte("+PONG\r\n")
 conn.Write(b)
 
-} else if (command=="ECHO"){
+} else if (command=="ECHO") {
 //7- here we will take normally the sent message and make it encoded and that by adding the already defined pattern into this message and sending it back
 echoMessage:= splitted[4]
 b:=[]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(echoMessage),echoMessage))
 conn.Write(b)
-} else if (command=="SET"){
+} else if (command=="SET") {
 	//8- here we will take the key value and will need to stote it in the map and then return ok in encoded way
 	//here we will need to lock and unlock
 	mu.Lock()
@@ -136,16 +146,17 @@ conn.Write(b)
 		if err != nil {
 			fmt.Println("invalid expire time:", err)
 		}
-		db[key]=ValueWithExpire{value:value,expireTime:time.Now().Add(time.Duration(expireSecondsInt) * time.Millisecond)}//here we convert the string into integer to can add 
+		settedValue:=time.Now().Add(time.Duration(expireSecondsInt) * time.Millisecond)
+		db[key]=ValueType{keyType:"string",valueexpire:ValueWithExpire{value:value,expireTime:settedValue}}
 	    mu.Unlock()
 
 		} else {
-    db[key]=ValueWithExpire{value:value,expireTime:time.Time{}}//here we will store the value without expire time in the map which is 0 value
+     db[key]=ValueType{keyType:"string",valueexpire:ValueWithExpire{value:value,expireTime:time.Time{}}}//here we will store the value without expire time in the map which is 0 value
 	 mu.Unlock()
 	}
 		conn.Write([]byte("+OK\r\n"))
 
-} else if (command=="GET"){
+} else if (command=="GET") {
 //here we just will access the key and getting the value but there is option that there is no key in this name so we will need to check
 //here in get we just reading so are we need to lock the mutex here?
 //the answer is yes because maybe there is another connection is writing now in the same time we want to read
@@ -153,14 +164,35 @@ mu.Lock()
 key:= splitted[4]
 value,exists := db[key]
 mu.Unlock()
-if !exists || (!value.expireTime.IsZero() && time.Now().After(value.expireTime)) {
+if !exists || (!value.valueexpire.expireTime.IsZero() && time.Now().After(value.valueexpire.expireTime)) {
 	conn.Write([]byte("$-1\r\n"))
 } else {
 	//now here the checking of the expire time coming so first we need to check if it isnot equal 0 or no
-	
-	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(value.value),value.value)))
+	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(value.valueexpire.value),value.valueexpire.value)))
 }
 
+} else if (command=="RPUSH"){
+//11- here we just for this stage we will take list name and just one single item and if the list is not existed we create it and put the item into it and return in the end the number of items on it
+listKey:= splitted[4]
+listValue:= splitted[6]
+//here we will need to lock the mutex cause we will write in the map
+mu.Lock()
+value,exists := db[listKey]
+if !exists {
+	db[listKey]=ValueType{keyType:"list",listValue:[]string{listValue}}
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n",1)))		
+} else {
+//if it is already existed so there is 2 options that this key is existed as string valuetype for example and i want to add it again the same key but as list type
+//or the second option that it is already existed so i need to add new item in the same list and return the len of the list
+if value.keyType!="list" {
+	conn.Write([]byte("-ERR wrong type of value\r\n"))	
+else {
+	value.listValue= append(value.listValue,listValue)
+	db[listKey]=value
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))
+}
+}
+}
 }
 }//for loop
 
