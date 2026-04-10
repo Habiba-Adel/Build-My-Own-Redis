@@ -320,6 +320,32 @@ if !exists {
 		conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))		
 	}
 }
+} else if (command=="LPOP") {
+	//here we will just remove the first item in the list of the keylist we will get if it is existed
+	listKey:= splitted[4]
+	mu.Lock()
+	value,exists := db[listKey]
+	if !exists {
+		mu.Unlock()
+		conn.Write([]byte("$-1\r\n"))
+	} else {
+		if value.keyType!="list" {
+			mu.Unlock()
+			conn.Write([]byte("-ERR wrong type of value\r\n"))
+		} else {
+			if len(value.listValue)==0 {
+				mu.Unlock()
+				conn.Write([]byte("$-1\r\n"))
+			} else {
+				//here we will need to get the first item and then remove it from the list and then return it
+				firstItem:= value.listValue[0]
+				value.listValue= value.listValue[1:]//removing the first item by slicing the list from the second item to the end
+				db[listKey]=value
+				mu.Unlock()
+				conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(firstItem),firstItem)))	
+			}
+		}	
+	}	
 }
 
 }//for loop
