@@ -244,10 +244,17 @@ if !exists {
 	} else {
 		//here we need to check the start and end indexes if they are valid or no and also if the end index is bigger than the list size or no
 		listLen:= len(value.listValue)
+		//just to solve the stage of listing the range but by using negative indcies we just need to apply just small formula to convert it into postivie indcies to make the rest of the code applicable
+		if startIndex<0 {
+			startIndex=listLen+startIndex
+		}
+		if endIndex<0 {
+			endIndex=listLen+endIndex
+		}
 		if endIndex>=listLen {
 			endIndex=listLen-1
 		}
-		if  startIndex<0 || endIndex<0 || startIndex>=listLen || startIndex>endIndex {
+		if startIndex>=listLen || startIndex>endIndex {
 				conn.Write([]byte("*0\r\n"))
                 continue		
 }
