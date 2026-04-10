@@ -305,6 +305,20 @@ if !exists {
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))	
 }
  }
+} else if (command=="LLEN") {
+	//here just we will take the list key and check and return the length so easy b2a
+listKey:= splitted[4]
+mu.Lock()
+value,exists := db[listKey]
+mu.Unlock()
+if !exists {
+	conn.Write([]byte(":0\r\n"))
+}else {
+	if value.keyType!="list" {
+		conn.Write([]byte("-ERR wrong type of value\r\n"))
+	} else {
+		conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))		
+	}
 }
 
 }//for loop
