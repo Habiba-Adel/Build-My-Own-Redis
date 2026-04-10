@@ -23,11 +23,11 @@ if err != nil {
 }
 
 //and the accept here meaning i accpet this active cconnection from the client so i can easily see the content of this connection
-conn,err :=l.Accept()
-if err !=nil {
-	fmt.Println("error accepting connection : ",err.Error())
-	os.Exit(1)
-}
+// conn,err :=l.Accept()
+// if err !=nil {
+// 	fmt.Println("error accepting connection : ",err.Error())
+// 	os.Exit(1)
+// }
 //we do not need to read the incomming command too cause we will not use it here
 //hardcode a +PONG\r\n response, regardless of the incoming command this is the required task so we will not check about the command now in all cases we will send it back
 // we will need to prepare the response and cause we will send it in the netowrk so we will not send it as string object
@@ -42,11 +42,24 @@ and the deserlization is the vice versa and here casue as server we will send so
 //first we will need to convert from the string we have into bytes cause write function accept bytes only
 
 //here we just need to make loop to keep getting commands from the same connection and all of them will be answered by the same result
+//6-now in the previous line we tell all persons that we accept any requests so each time there is request coming will enter this loop and we will make to it its own conn
 for{
-//first thing we need to read first what the client send 
+conn,err :=l.Accept()
+if err !=nil {
+fmt.Println("error accepting connection : ",err.Error())
+os.Exit(1)
+}
+//6-and then i will put the coming next code into go function to enable it to be working parallism until getting and accepting another connection
+go func(conn net.Conn){
+//5-first thing we need to read first what the client send and here in the reading we will read data so we will need to store it here coming the need to make buffer array of bytes its size 1024 to stote the coming data on it to using it later
 conn.Read(make([]byte,1024))
 //and then after reading whatever teh sending command in this connection we will send back the pong
 b:=[]byte("+PONG\r\n")
 conn.Write(b)
+}(conn)
+
 }
+
+
+
 }
