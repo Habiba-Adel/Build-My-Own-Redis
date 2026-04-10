@@ -57,16 +57,31 @@ for{
 // conn.Read(make([]byte,1024))
 //7- here we will need the sent data so we need to store it in its seperate variable to can access it
 buf := make([]byte,1024)//buffer to store on it the coming data
-n,err := conn.Read(buf)//then read from the connection and load it into the buffer
+n,err := conn.Read(buf)//then read from the connection and load it into the buffer and n here is the size of bytes was sent
 if err != nil {//just small checking there there is nothing wrong happened
 	fmt.Println("error reading data from connection : ",err.Error())
 	os.Exit(1)
 }
-//7- now i just want to print the coming data to can imaging in which way i have
-fmt.Println("data coming from client : ",string(buf[:n]))
-//and then after reading whatever teh sending command in this connection we will send back the pong
+//7- now the coming data is array of byes but we want it as string to can split it later so lets first convert from bytes into string
+asString:= string(buf[:n])
+fmt.Println("data coming from client : ",asString)
+//7- then now the coming data will be in like this format *2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n and there is here a pattern which is \r\n so we will split by using it
+splitted := strings.Split(asString,"\r\n")
+//7- now the index 0 is the number of arguments was sent in this command and then the last one is the index 1 is the size of the first argument and then index 2 is the argument which is the command itself and so on
+//7- but first to make the things more professional i still needing to check what is the command 
+if(splitted[2]=="PING"){
+//7- so here we will send normally the encoded pong response
+//and then after reading whatever the sending command in this connection we will send back the pong
+
 b:=[]byte("+PONG\r\n")
 conn.Write(b)
+} else if (splitted[2]=="ECHO"){
+//7- here we will take normally the sent message and make it encoded and that by adding the already defined pattern into this message and sending it back
+echoMessage:= splitted[4]
+b:=[]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(echoMessage),echoMessage))
+conn.Write(b)
+}
+
 }
 }(conn)
 
