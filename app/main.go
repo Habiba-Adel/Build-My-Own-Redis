@@ -50,12 +50,15 @@ fmt.Println("error accepting connection : ",err.Error())
 os.Exit(1)
 }
 //6-and then i will put the coming next code into go function to enable it to be working parallism until getting and accepting another connection
+//6- there is a note here that now each conn can send multiple commands so inside this function too we need to make for loop infinite 
 go func(conn net.Conn){
 //5-first thing we need to read first what the client send and here in the reading we will read data so we will need to store it here coming the need to make buffer array of bytes its size 1024 to stote the coming data on it to using it later
+for{
 conn.Read(make([]byte,1024))
 //and then after reading whatever teh sending command in this connection we will send back the pong
 b:=[]byte("+PONG\r\n")
 conn.Write(b)
+}
 }(conn)
 
 }
