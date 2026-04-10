@@ -171,7 +171,7 @@ if !exists || (!value.valueexpire.expireTime.IsZero() && time.Now().After(value.
 	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(value.valueexpire.value),value.valueexpire.value)))
 }
 
-} else if (command=="RPUSH"){
+} else if (command=="RPUSH") {
 //13- the new update that needed to be done here is to adding the option of when creating and appending to add muliple items rather than just one item
 
 //11- here we just for this stage we will take list name and just one single item and if the list is not existed we create it and put the item into it and return in the end the number of items on it
@@ -212,7 +212,7 @@ if value.keyType!="list" {
 	//14- here we take in the index 6 and index 8 the start and the end of the loop that will retrieve on the key list and return each item  in between 
 	//on it the return must be RESP ARRAY not just one string value and that what gives me wrong answer when submitted
 var result []string
-if len(splitted)<8 {
+if len(splitted)<9 {
 	conn.Write([]byte("*0\r\n"))
 	return
 }
@@ -262,6 +262,7 @@ if !exists {
 			response += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)//sprintf here for concatenating strings
 		}
 		conn.Write([]byte(response))
+		return
 	}
 }
 }
