@@ -106,8 +106,7 @@ conn.Write(b)
 echoMessage:= splitted[4]
 b:=[]byte(fmt.Sprintf("$%d\r\n%s\r\n",len(echoMessage),echoMessage))
 conn.Write(b)
-} 
-else if (command=="SET"){
+} else if (command=="SET"){
 	//8- here we will take the key value and will need to stote it in the map and then return ok in encoded way
 	//here we will need to lock and unlock
 	mu.Lock()
@@ -117,8 +116,7 @@ else if (command=="SET"){
 	 mu.Unlock()
 	conn.Write([]byte("+OK\r\n"))
 
-}
-else if (command=="GET"){
+} else if (command=="GET"){
 //here we just will access the key and getting the value but there is option that there is no key in this name so we will need to check
 //here in get we just reading so are we need to lock the mutex here?
 //the answer is yes because maybe there is another connection is writing now in the same time we want to read
