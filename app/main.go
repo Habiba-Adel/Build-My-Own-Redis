@@ -450,10 +450,10 @@ if !exists {
 
 	//here more than one client will need to communicate with each other to know if i need to make action or no so we need to use channels here 
 listKey:= splitted[4]
-timeoutSeconds:=0 //and the timeout here is the number of seconds 
+timeoutSeconds:=0.0 //and the timeout here is the number of seconds 
 if len(splitted)>6 {
 	timeoutStr:= splitted[6]
-	timeoutInt, err := strconv.Atoi(timeoutStr)
+timeoutFloat, err := strconv.ParseFloat(timeoutStr, 64)
 	if err != nil {
 		conn.Write([]byte("*-1\r\n"))
 		continue
@@ -474,8 +474,8 @@ mu.Unlock()
 			select {//here is just checking about if there is timeout number so i will need to make select case and the select case is happened and executed just once and that deponds on which one is coming first so if there is value coming first it will enter in the first case if there is the timeout is exceeded so we will just return -1
 			case removedItem := <-ch:
 				conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n",len(listKey),listKey,len(removedItem),removedItem)))
-			case <-time.After(time.Duration(timeoutSeconds)*time.Second)://here if the timeout was reached so i will return null array 
-			//here in this case when the timeout is done we need to remove this waiter from the waiters 
+            case <-time.After(time.Duration(timeoutFloat * float64(time.Second))):
+				//here in this case when the timeout is done we need to remove this waiter from the waiters 
 			     mu.Lock()
                   // remove this channel from waiters[listKey]
                  chans := waiters[listKey]
