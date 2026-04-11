@@ -480,8 +480,7 @@ mu.Unlock()
 
 	}
 			}
-		}
-} else {
+		} else {
 	if value.keyType!="list" {
 		mu.Unlock()
 		conn.Write([]byte("-ERR wrong type of value\r\n"))
@@ -499,7 +498,7 @@ mu.Unlock()
 
 }
 }
-}
+
 
 }//for loop
 
