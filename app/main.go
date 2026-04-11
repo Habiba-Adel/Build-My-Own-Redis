@@ -87,11 +87,17 @@ and the deserlization is the vice versa and here casue as server we will send so
 
 //8- we need to define the database in global to the server not in each client request and do not forget to make the muteux 
 //9-now there is option in set to sore for each key the expire time to it so i need to store it with the value too which will make the key string and the value pair the first is the value andd the second is the expire time
+
+
+//---------------------------------------------------------RESOURCES USED -----------------------------------------------------------------------------------------------------
+
 db := make(map[string]ValueType)//here we define the shared resource
+waiters := make(map[string][]chan string)//here each listkey will storing on it channel for all clients that are waiting to be notified on it to can take an action specially the clients that are bocking to get item to delete it 
 
 //now lets define the mutex that will protect this shared resource
 var mu sync.Mutex
 
+//---------------------STARTING THE SERVER AND ACCEPTING THE CONNECTIONS ----------------------------------------------------------
 for {
 conn,err :=l.Accept()
 if err !=nil {
@@ -100,7 +106,7 @@ os.Exit(1)
 }
 //6-and then i will put the coming next code into go function to enable it to be working parallism until getting and accepting another connection
 //6- there is a note here that now each conn can send multiple commands so inside this function too we need to make for loop infinite 
-go func(conn net.Conn){
+go func(conn net.Conn){//there is a note here that the goroutine is made based on the connection so each connection will have its own gouroutine so there is no need to make more than one goroutine in blocking cases 
 //5-first thing we need to read first what the client send and here in the reading we will read data so we will need to store it here coming the need to make buffer array of bytes its size 1024 to stote the coming data on it to using it later
 for {
 // conn.Read(make([]byte,1024))
@@ -118,6 +124,10 @@ fmt.Println("data coming from client : ",asString)
 splitted := strings.Split(asString,"\r\n")
 //7- now the index 0 is the number of arguments was sent in this command and then the last one is the index 1 is the size of the first argument and then index 2 is the argument which is the command itself and so on
 //7- but first to make the things more professional i still needing to check what is the command 
+
+
+//-----------------------COMMANDS HANDLING -----------------------------------------------------
+
 
 command:= splitted[2]
 command= strings.ToUpper(command)//and that all redis commands is case insensitive so we need to  handle it
@@ -185,6 +195,14 @@ if !exists {
 	for i:=6;i<len(splitted);i+=2 {
     newItem:= splitted[i]
 	db[listKey]=ValueType{keyType:"list",listValue: append(db[listKey].listValue,newItem)}
+	if len(waiters[listKey])>0 {//so just notify him
+		ch := waiters[listKey][0]//get the longest one first 
+		waiters[listKey]= waiters[listKey][1:]//and then remove it from the waiters list
+		ch<- newItem//and then send the new item to it to can unblock and send it to the client 
+		//delete it from the database 
+		value.listValue= value.listValue[1:]
+		db[listKey]=value
+	}	
 	}
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(db[listKey].listValue))))		
@@ -200,6 +218,14 @@ if value.keyType!="list" {
 	newItem:= splitted[i]
 	value.listValue= append(value.listValue,newItem)
 	db[listKey]=value
+	if len(waiters[listKey])>0 {//so just notify him
+		ch := waiters[listKey][0]//get the longest one first 
+		waiters[listKey]= waiters[listKey][1:]//and then remove it from the waiters list
+		ch<- newItem//and then send the new item to it to can unblock and send it to the client 
+		//delete it from the database 
+		value.listValue= value.listValue[1:]
+		db[listKey]=value
+	}	
 	}
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))
@@ -278,6 +304,8 @@ if !exists {
 }
 } else if (command=="LPUSH") {
 // we will make exactly the same thing as rpush but instead of append is to make prepend and i will make it duplicate here and will handle it by putting it in function and boolean in refactoring phase
+//here we just need to add on it and on the rpush the option checking if there is waiters on this list after we already add the new item to notify them 
+
 listKey:= splitted[4]
 mu.Lock()
 value,exists := db[listKey]
@@ -287,7 +315,15 @@ if !exists {
 	newItem:= splitted[i]
 	//here the difference in the using the append if we change the order here to put the new item first and then the list but as individuals items cause using ... that will make prepend as we want 
 	db[listKey]=ValueType{keyType:"list",listValue: append([]string{newItem},db[listKey].listValue...)}//here we will make prepend by putting the new item in the first of the list and then adding the rest of the list after it 
-	}
+	if len(waiters[listKey])>0 {//so just notify him
+		ch := waiters[listKey][0]//get the longest one first 
+		waiters[listKey]= waiters[listKey][1:]//and then remove it from the waiters list
+		ch<- newItem//and then send the new item to it to can unblock and send it to the client 
+		//delete it from the database 
+		value.listValue= value.listValue[1:]
+		db[listKey]=value
+	}	
+}
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(db[listKey].listValue))))		
 } else {
@@ -300,6 +336,14 @@ if !exists {
 	newItem:= splitted[i]
 	value.listValue= append([]string{newItem},value.listValue...)//here we will make prepend by putting the new item in the first of the list and then adding the rest of the list after it
 	db[listKey]=value
+	if len(waiters[listKey])>0 {//so just notify him
+		ch := waiters[listKey][0]//get the longest one first 
+		waiters[listKey]= waiters[listKey][1:]//and then remove it from the waiters list
+		ch<- newItem//and then send the new item to it to can unblock and send it to the client 
+		//delete it from the database 
+		value.listValue= value.listValue[1:]
+		db[listKey]=value
+	}	
 	}
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))	
@@ -381,6 +425,64 @@ if !exists {
 }
 
 	
+} else if (command=="BLPOP") {
+	//its main goal is to block the connection until the item become availabe to can pop it
+	//and it is another blocking variant from the LPOP command
+	//it has 2 conditions in the first case of the list is empty will block until there is item in the list to delete it or until there is time reached so we stop blocking
+	//and the return is RESP array that contains 2 items the list key and the removed item 
+	//if the timeout was reached we return null array 
+	//what about if there is more than one client blocking for the same list? in this case the server responds into the longest client 
+	//the first stage on it the timeout will always =0 and that means it will waiting and blocking forever until  there is item is pushed
+
+	//here it is just deleting it from the channel and sending it back to the client
+
+	//here more than one client will need to communicate with each other to know if i need to make action or no so we need to use channels here 
+listKey:= splitted[4]
+timeoutSeconds:=0 //and the timeout here is the number of seconds 
+if len(splitted)>6 {
+	timeoutStr:= splitted[6]
+	timeoutInt, err := strconv.Atoi(timeoutStr)
+	if err != nil {
+		conn.Write([]byte("*0\r\n"))
+		continue
+	}
+	timeoutSeconds=timeoutInt
+}
+mu.Lock()
+value,exists := db[listKey]
+if !exists || len(value.listValue)==0 {
+	//here if the list not existed or there is no item come yet so we have 2 options waiting forever and that will happened if timeout =0 or just waiting until the time reached and that will happened if the timeout = number
+	       ch := make(chan string)
+			waiters[listKey]= append(waiters[listKey],ch)
+			mu.Unlock()
+			if (timeoutSeconds==0){
+				removedItem := <-ch
+				conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n",len(listKey),listKey,len(removedItem),removedItem)))
+			}else {
+			select {//here is just checking about if there is timeout number so i will need to make select case and the select case is happened and executed just once and that deponds on which one is coming first so if there is value coming first it will enter in the first case if there is the timeout is exceeded so we will just return -1
+			case removedItem := <-ch:
+				conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n",len(listKey),listKey,len(removedItem),removedItem)))
+			case <-time.After(time.Duration(timeoutSeconds)*time.Second)://here if the timeout was reached so i will return null array 
+				conn.Write([]byte("*-1\r\n"))
+			}
+		}
+} else {
+	if value.keyType!="list" {
+		mu.Unlock()
+		conn.Write([]byte("-ERR wrong type of value\r\n"))
+		continue
+	} else {
+		if len(value.listValue)>0 {//no need for add it as waiter 
+			removedItem:= value.listValue[0]//here we will take the first item in the list and add it to the removed items list
+			value.listValue= value.listValue[1:]//here we will remove the first item from the list by taking the sublist from the index 1 to the end of the list
+			db[listKey]=value//and then we will update the value in the map after removing the item
+			mu.Unlock()
+			conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n",len(listKey),listKey,len(removedItem),removedItem)))
+			continue
+		} 
+	}
+
+}
 }
 
 }//for loop
