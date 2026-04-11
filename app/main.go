@@ -190,6 +190,9 @@ listKey:= splitted[4]
 //here we will need to lock the mutex cause we will write in the map
 mu.Lock()
 value,exists := db[listKey]
+
+//NOT EXISTED BRANCH 
+
 if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it 
 	for i:=6;i<len(splitted);i+=2 {
@@ -208,6 +211,9 @@ if !exists {
 } else {
 //if it is already existed so there is 2 options that this key is existed as string valuetype for example and i want to add it again the same key but as list type
 //or the second option that it is already existed so i need to add new item in the same list and return the len of the list
+
+//EXISTED BRANCH 
+
 if value.keyType!="list" {
 		mu.Unlock()
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
@@ -215,20 +221,17 @@ if value.keyType!="list" {
 	//the same thing will happened here is by using the for loop 
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
-	value.listValue= append(value.listValue,newItem)
-	db[listKey]=value
 	if len(waiters[listKey])>0 {//so just notify him
 		ch := waiters[listKey][0]//get the longest one first 
 		waiters[listKey]= waiters[listKey][1:]//and then remove it from the waiters list
 		ch<- newItem//and then send the new item to it to can unblock and send it to the client 
-		//delete it from the database 
-		value.listValue= value.listValue[1:]
-		db[listKey]=value
-	}	
+	} else {
+		//if there is no waiters so i will add the new item normally into the list
+       	db[listKey]=ValueType{keyType:"list",listValue: append(db[listKey].listValue,newItem)}
+	}
 	}
 	mu.Unlock()
-	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))
-}
+conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(db[listKey].listValue))))}
 }
 
 
@@ -308,24 +311,27 @@ if !exists {
 listKey:= splitted[4]
 mu.Lock()
 value,exists := db[listKey]
+
+//NOT EXISTED BRANCH 
 if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
 	//here the difference in the using the append if we change the order here to put the new item first and then the list but as individuals items cause using ... that will make prepend as we want 
-	db[listKey]=ValueType{keyType:"list",listValue: append([]string{newItem},db[listKey].listValue...)}//here we will make prepend by putting the new item in the first of the list and then adding the rest of the list after it 
 	if len(waiters[listKey])>0 {//so just notify him
 		ch := waiters[listKey][0]//get the longest one first 
 		waiters[listKey]= waiters[listKey][1:]//and then remove it from the waiters list
 		ch<- newItem//and then send the new item to it to can unblock and send it to the client 
-		//delete it from the database 
-		value.listValue= value.listValue[1:]
-		db[listKey]=value
-	}	
+	} else {
+	db[listKey]=ValueType{keyType:"list",listValue: append([]string{newItem},db[listKey].listValue...)}//here we will make prepend by putting the new item in the first of the list and then adding the rest of the list after it 
+
+	}
 }
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(db[listKey].listValue))))		
 } else {
+	
+	//EXISTED BRANCH 
 	if value.keyType!="list" {
 		mu.Unlock()
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
@@ -333,20 +339,17 @@ if !exists {
 	//the same thing will happened here is by using the for loop 
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
-	value.listValue= append([]string{newItem},value.listValue...)//here we will make prepend by putting the new item in the first of the list and then adding the rest of the list after it
-	db[listKey]=value
 	if len(waiters[listKey])>0 {//so just notify him
 		ch := waiters[listKey][0]//get the longest one first 
 		waiters[listKey]= waiters[listKey][1:]//and then remove it from the waiters list
 		ch<- newItem//and then send the new item to it to can unblock and send it to the client 
-		//delete it from the database 
-		value.listValue= value.listValue[1:]
-		db[listKey]=value
-	}	
+	} else {
+	db[listKey]=ValueType{keyType:"list",listValue: append([]string{newItem},db[listKey].listValue...)}//here we will make prepend by putting the new item in the first of the list and then adding the rest of the list after it 
+
+	}
 	}
 	mu.Unlock()
-	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(value.listValue))))	
-}
+conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(db[listKey].listValue))))}
  }
 } else if (command=="LLEN") {
 	//here just we will take the list key and check and return the length so easy b2a
@@ -453,7 +456,7 @@ if !exists || len(value.listValue)==0 {
 	//here if the list not existed or there is no item come yet so we have 2 options waiting forever and that will happened if timeout =0 or just waiting until the time reached and that will happened if the timeout = number
 	       ch := make(chan string)
 			waiters[listKey]= append(waiters[listKey],ch)
-			mu.Unlock()
+mu.Unlock()
 			if (timeoutSeconds==0){
 				removedItem := <-ch
 				conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n",len(listKey),listKey,len(removedItem),removedItem)))
@@ -494,6 +497,7 @@ if !exists || len(value.listValue)==0 {
 		} 
 	}
 
+}
 }
 }
 
