@@ -472,7 +472,7 @@ if !exists || len(value.listValue)==0 {
                  break
 				 }
         }
-		mu.unlock()
+		mu.Unlock()
    				conn.Write([]byte("*-1\r\n"))
 
 	}
