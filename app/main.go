@@ -9,6 +9,7 @@ import (
 	"time"
 	"strconv"
 	
+	
 )
 
 //----------------- all defined structs -----------------------
@@ -458,7 +459,7 @@ timeoutFloat, err := strconv.ParseFloat(timeoutStr, 64)
 		conn.Write([]byte("*-1\r\n"))
 		continue
 	}
-	timeoutSeconds=timeoutInt
+	timeoutSeconds=timeoutFloat
 }
 mu.Lock()
 value,exists := db[listKey]
