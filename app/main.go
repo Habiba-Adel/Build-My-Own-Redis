@@ -195,7 +195,7 @@ value,exists := db[listKey]
 
 if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it 
-	currentSize := len(db[listKey].listValue)
+	//currentSize := len(db[listKey].listValue)
 	for i:=6;i<len(splitted);i+=2 {
     newItem:= splitted[i]
 	if len(waiters[listKey])>0 {//so just notify him
@@ -221,7 +221,7 @@ if value.keyType!="list" {
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
 } else {
 	//the same thing will happened here is by using the for loop 
-	currentSize := len(db[listKey].listValue)
+	//currentSize := len(db[listKey].listValue)
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
 	if len(waiters[listKey])>0 {//so just notify him
@@ -320,7 +320,7 @@ value,exists := db[listKey]
 //NOT EXISTED BRANCH 
 if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it
-	currentSize := len(db[listKey].listValue)
+	//currentSize := len(db[listKey].listValue)
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
 	//here the difference in the using the append if we change the order here to put the new item first and then the list but as individuals items cause using ... that will make prepend as we want 
@@ -344,7 +344,7 @@ if !exists {
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
 } else {
 	//the same thing will happened here is by using the for loop 
-	currentSize := len(db[listKey].listValue)
+	//currentSize := len(db[listKey].listValue)
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
 	if len(waiters[listKey])>0 {//so just notify him
