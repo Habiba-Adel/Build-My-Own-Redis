@@ -194,15 +194,14 @@ if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it 
 	for i:=6;i<len(splitted);i+=2 {
     newItem:= splitted[i]
-	db[listKey]=ValueType{keyType:"list",listValue: append(db[listKey].listValue,newItem)}
 	if len(waiters[listKey])>0 {//so just notify him
 		ch := waiters[listKey][0]//get the longest one first 
 		waiters[listKey]= waiters[listKey][1:]//and then remove it from the waiters list
 		ch<- newItem//and then send the new item to it to can unblock and send it to the client 
-		//delete it from the database 
-		value.listValue= value.listValue[1:]
-		db[listKey]=value
-	}	
+	} else {
+		//if there is no waiters so i will add the new item normally into the list
+       	db[listKey]=ValueType{keyType:"list",listValue: append(db[listKey].listValue,newItem)}
+	}
 	}
 	mu.Unlock()
 	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(db[listKey].listValue))))		
@@ -463,7 +462,20 @@ if !exists || len(value.listValue)==0 {
 			case removedItem := <-ch:
 				conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n",len(listKey),listKey,len(removedItem),removedItem)))
 			case <-time.After(time.Duration(timeoutSeconds)*time.Second)://here if the timeout was reached so i will return null array 
-				conn.Write([]byte("*-1\r\n"))
+			//here in this case when the timeout is done we need to remove this waiter from the waiters 
+			     mu.Lock()
+                  // remove this channel from waiters[listKey]
+                 chans := waiters[listKey]
+                 for i, c := range chans {
+                 if c == ch {
+                 waiters[listKey] = append(chans[:i], chans[i+1:]...)
+                 break
+				 }
+        }
+		mu.unlock()
+   				conn.Write([]byte("*-1\r\n"))
+
+	}
 			}
 		}
 } else {
