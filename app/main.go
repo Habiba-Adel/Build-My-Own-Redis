@@ -455,7 +455,7 @@ if len(splitted)>6 {
 	timeoutStr:= splitted[6]
 	timeoutInt, err := strconv.Atoi(timeoutStr)
 	if err != nil {
-		conn.Write([]byte("*0\r\n"))
+		conn.Write([]byte("*-1\r\n"))
 		continue
 	}
 	timeoutSeconds=timeoutInt
