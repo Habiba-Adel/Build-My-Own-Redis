@@ -195,6 +195,7 @@ value,exists := db[listKey]
 
 if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it 
+	currentSize := len(db[listKey].listValue)
 	for i:=6;i<len(splitted);i+=2 {
     newItem:= splitted[i]
 	if len(waiters[listKey])>0 {//so just notify him
@@ -207,7 +208,8 @@ if !exists {
 	}
 	}
 	mu.Unlock()
-	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(db[listKey].listValue))))		
+	itemsInCommand := (len(splitted) - 6) / 2
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n",itemsInCommand)))		
 } else {
 //if it is already existed so there is 2 options that this key is existed as string valuetype for example and i want to add it again the same key but as list type
 //or the second option that it is already existed so i need to add new item in the same list and return the len of the list
@@ -219,6 +221,7 @@ if value.keyType!="list" {
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
 } else {
 	//the same thing will happened here is by using the for loop 
+	currentSize := len(db[listKey].listValue)
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
 	if len(waiters[listKey])>0 {//so just notify him
@@ -231,7 +234,8 @@ if value.keyType!="list" {
 	}
 	}
 	mu.Unlock()
-conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(db[listKey].listValue))))}
+	itemsInCommand := (len(splitted) - 6) / 2
+conn.Write([]byte(fmt.Sprintf(":%d\r\n", itemsInCommand))}
 }
 
 
@@ -315,6 +319,7 @@ value,exists := db[listKey]
 //NOT EXISTED BRANCH 
 if !exists {
 	db[listKey]=ValueType{keyType:"list",listValue:[]string{}}//making empty list to it and then append on it
+	currentSize := len(db[listKey].listValue)
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
 	//here the difference in the using the append if we change the order here to put the new item first and then the list but as individuals items cause using ... that will make prepend as we want 
@@ -328,7 +333,8 @@ if !exists {
 	}
 }
 	mu.Unlock()
-	conn.Write([]byte(fmt.Sprintf(":%d\r\n",len(db[listKey].listValue))))		
+	itemsInCommand := (len(splitted) - 6) / 2
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n",itemsInCommand)))		
 } else {
 	
 	//EXISTED BRANCH 
@@ -337,6 +343,7 @@ if !exists {
 	conn.Write([]byte("-ERR wrong type of value\r\n"))	
 } else {
 	//the same thing will happened here is by using the for loop 
+	currentSize := len(db[listKey].listValue)
 	for i:=6;i<len(splitted);i+=2 {
 	newItem:= splitted[i]
 	if len(waiters[listKey])>0 {//so just notify him
@@ -349,7 +356,8 @@ if !exists {
 	}
 	}
 	mu.Unlock()
-conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(db[listKey].listValue))))}
+	itemsInCommand := (len(splitted) - 6) / 2
+conn.Write([]byte(fmt.Sprintf(":%d\r\n",itemsInCommand))}
  }
 } else if (command=="LLEN") {
 	//here just we will take the list key and check and return the length so easy b2a
