@@ -235,7 +235,8 @@ if value.keyType!="list" {
 	}
 	mu.Unlock()
 	itemsInCommand := (len(splitted) - 6) / 2
-conn.Write([]byte(fmt.Sprintf(":%d\r\n", itemsInCommand))}
+conn.Write([]byte(fmt.Sprintf(":%d\r\n", itemsInCommand)))
+}
 }
 
 
@@ -357,7 +358,8 @@ if !exists {
 	}
 	mu.Unlock()
 	itemsInCommand := (len(splitted) - 6) / 2
-conn.Write([]byte(fmt.Sprintf(":%d\r\n",itemsInCommand))}
+conn.Write([]byte(fmt.Sprintf(":%d\r\n",itemsInCommand)))
+}
  }
 } else if (command=="LLEN") {
 	//here just we will take the list key and check and return the length so easy b2a
