@@ -208,8 +208,7 @@ if !exists {
 	}
 	}
 	mu.Unlock()
-	itemsInCommand := (len(splitted) - 6) / 2
-	conn.Write([]byte(fmt.Sprintf(":%d\r\n",itemsInCommand)))		
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(db[listKey].listValue))))		
 } else {
 //if it is already existed so there is 2 options that this key is existed as string valuetype for example and i want to add it again the same key but as list type
 //or the second option that it is already existed so i need to add new item in the same list and return the len of the list
@@ -234,8 +233,7 @@ if value.keyType!="list" {
 	}
 	}
 	mu.Unlock()
-	itemsInCommand := (len(splitted) - 6) / 2
-conn.Write([]byte(fmt.Sprintf(":%d\r\n", itemsInCommand)))
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(db[listKey].listValue))))
 }
 }
 
@@ -334,8 +332,7 @@ if !exists {
 	}
 }
 	mu.Unlock()
-	itemsInCommand := (len(splitted) - 6) / 2
-	conn.Write([]byte(fmt.Sprintf(":%d\r\n",itemsInCommand)))		
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(db[listKey].listValue))))	
 } else {
 	
 	//EXISTED BRANCH 
@@ -357,8 +354,7 @@ if !exists {
 	}
 	}
 	mu.Unlock()
-	itemsInCommand := (len(splitted) - 6) / 2
-conn.Write([]byte(fmt.Sprintf(":%d\r\n",itemsInCommand)))
+	conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(db[listKey].listValue))))
 }
  }
 } else if (command=="LLEN") {
