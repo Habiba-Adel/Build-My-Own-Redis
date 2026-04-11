@@ -475,7 +475,7 @@ mu.Unlock()
 			select {//here is just checking about if there is timeout number so i will need to make select case and the select case is happened and executed just once and that deponds on which one is coming first so if there is value coming first it will enter in the first case if there is the timeout is exceeded so we will just return -1
 			case removedItem := <-ch:
 				conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n",len(listKey),listKey,len(removedItem),removedItem)))
-            case <-time.After(time.Duration(timeoutFloat * float64(time.Second))):
+            case <-time.After(time.Duration(timeoutSeconds * float64(time.Second))):
 				//here in this case when the timeout is done we need to remove this waiter from the waiters 
 			     mu.Lock()
                   // remove this channel from waiters[listKey]
