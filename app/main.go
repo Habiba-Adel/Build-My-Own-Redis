@@ -513,14 +513,14 @@ mu.Unlock()
 	//the index 4 hasing the key name that we will need to check about it 
 	//thats only all what we need to know
 	keyName:=splitted[4]
-	value,existed = db[keyName]
+	value,existed := db[keyName]
 	if !existed {
 		//we will need to return none
 		conn.Write([]byte("+none\r\n"))
 	} else{
 		//so we will just need to return that its type is string 
 		//and that until now without checking the real data type
-		conn.Write([]byte("+string\r\n"))
+		conn.Write([]byte(fmt.Sprintf("+%s\r\n", value.keyType)))
 	}
 }
 
