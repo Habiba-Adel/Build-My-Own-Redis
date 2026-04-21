@@ -533,11 +533,11 @@ mu.Unlock()
 } else if (command =="XADD"){
 
 
- fmt.Printf("DEBUG splitted: %v\n", splitted[:12])  // Print first 12 elements
-    fmt.Printf("DEBUG streamKey(splitted[4]): '%s'\n", splitted[4])
-    fmt.Printf("DEBUG streamKey(splitted[5]): '%s'\n", splitted[5])
-    fmt.Printf("DEBUG entryId(splitted[6]): '%s'\n", splitted[6])
-    fmt.Printf("DEBUG entryId(splitted[7]): '%s'\n", splitted[7])
+//  fmt.Printf("DEBUG splitted: %v\n", splitted[:12])  // Print first 12 elements
+//     fmt.Printf("DEBUG streamKey(splitted[4]): '%s'\n", splitted[4])
+//     fmt.Printf("DEBUG streamKey(splitted[5]): '%s'\n", splitted[5])
+//     fmt.Printf("DEBUG entryId(splitted[6]): '%s'\n", splitted[6])
+//     fmt.Printf("DEBUG entryId(splitted[7]): '%s'\n", splitted[7])
 
 
 	//we append the new stream entry into the end of hte list 
@@ -553,7 +553,7 @@ mu.Unlock()
 	parts := strings.Split(entryId, "-")
 	if len(parts) != 2 {
 		conn.Write([]byte("-ERR invalid stream ID format\r\n"))
-		return
+		continue
 	}
 
 	msStr := parts[0]
@@ -565,13 +565,13 @@ mu.Unlock()
 	//ensure the conversion happened correctly and there is no errors happened 
 	if err1 != nil || err2 != nil {
 		conn.Write([]byte("-ERR invalid stream ID\r\n"))
-		return
+		continue
 	}
 
 	//adding the special case too that the entry id can not be 0-0
 	if entryId == "0-0" {
 		conn.Write([]byte("-ERR The ID specified in XADD must be greater than 0-0\r\n"))
-		return
+		continue
 	}
 
 	
@@ -612,7 +612,7 @@ mu.Unlock()
 		if value.keyType != "stream" {
 			mu.Unlock()
 			conn.Write([]byte("-ERR wrong type of value\r\n"))
-			return
+			continue
 		}
 
 		//before we just appending it directly we need to get the last entry and check its id aganist the new one cause this ids important in the ordder of the entries too
@@ -627,7 +627,7 @@ mu.Unlock()
     if newMs < lastMs || (newMs == lastMs && newSeq <= lastSeq) {
 		mu.Unlock()
         conn.Write([]byte("-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n"))
-        return
+        continue
     }
 }
 	
