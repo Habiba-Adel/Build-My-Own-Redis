@@ -535,8 +535,39 @@ mu.Unlock()
 	//and if we want to add entry to not existed stream we will need to create it first auto
 	streamKey :=splitted[4]
 	entryId :=splitted[6]
-	//and then we will get unkown ley value pairs so we need to get the len to can get them 
+
+
+	//-------------------------------- validation logic for id first before the add logic ----------------------------
+	//the enrty id need to be valid so lets play with it to check
+	//there is an info that each id containing MILLISECONDS - SEQUENCE NUMBER and it is standard format 
 	
+	parts := strings.Split(entryId, "-")
+	if len(parts) != 2 {
+		conn.Write([]byte("-ERR invalid stream ID format\r\n"))
+		return
+	}
+
+	msStr := parts[0]
+	seqStr := parts[1]
+
+	newMs, err1 := strconv.Atoi(msStr)
+	newSeq, err2 := strconv.Atoi(seqStr)
+
+	//ensure the conversion happened correctly and there is no errors happened 
+	if err1 != nil || err2 != nil {
+		conn.Write([]byte("-ERR invalid stream ID\r\n"))
+		return
+	}
+
+	//adding the special case too that the entry id can not be 0-0
+	if entryId == "0-0" {
+		conn.Write([]byte("-ERR The ID specified in XADD must be greater than 0-0\r\n"))
+		return
+	}
+
+	
+	//now we need to catch the last entry in the strwam list
+
 	//first we need to define the fields of the entry first as map of string string 
     fields := make(map[string]string)
 
@@ -574,6 +605,21 @@ mu.Unlock()
 			conn.Write([]byte("-ERR wrong type of value\r\n"))
 			return
 		}
+
+		//before we just appending it directly we need to get the last entry and check its id aganist the new one cause this ids important in the ordder of the entries too
+		//and the stream can be existed but there is no entries on it yet so we need to check
+		if len(stream.streamValue) > 0 {
+		last := stream.streamValue[len(stream.streamValue)-1]
+
+		lastParts := strings.Split(last.ID, "-")
+		lastMs, _ := strconv.Atoi(lastParts[0])
+		lastSeq, _ := strconv.Atoi(lastParts[1])
+
+		if newMs < lastMs || (newMs == lastMs && newSeq <= lastSeq) {
+			conn.Write([]byte("-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n"))
+			return
+		}
+	}
 
 		//else so it means it is existed and stream type so we will just append in the end of the list
 		value.streamValue = append(value.streamValue, newEntry)
