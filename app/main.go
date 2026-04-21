@@ -531,6 +531,15 @@ mu.Unlock()
 		conn.Write([]byte(fmt.Sprintf("+%s\r\n", value.keyType)))
 	}
 } else if (command =="XADD"){
+
+
+ fmt.Printf("DEBUG splitted: %v\n", splitted[:12])  // Print first 12 elements
+    fmt.Printf("DEBUG streamKey(splitted[4]): '%s'\n", splitted[4])
+    fmt.Printf("DEBUG streamKey(splitted[5]): '%s'\n", splitted[5])
+    fmt.Printf("DEBUG entryId(splitted[6]): '%s'\n", splitted[6])
+    fmt.Printf("DEBUG entryId(splitted[7]): '%s'\n", splitted[7])
+
+
 	//we append the new stream entry into the end of hte list 
 	//and if we want to add entry to not existed stream we will need to create it first auto
 	streamKey :=splitted[4]
