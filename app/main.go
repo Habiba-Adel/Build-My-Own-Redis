@@ -608,18 +608,20 @@ mu.Unlock()
 
 		//before we just appending it directly we need to get the last entry and check its id aganist the new one cause this ids important in the ordder of the entries too
 		//and the stream can be existed but there is no entries on it yet so we need to check
-		if len(stream.streamValue) > 0 {
-		last := stream.streamValue[len(stream.streamValue)-1]
+		if len(value.streamValue) > 0 {
+    last := value.streamValue[len(value.streamValue)-1]
 
-		lastParts := strings.Split(last.ID, "-")
-		lastMs, _ := strconv.Atoi(lastParts[0])
-		lastSeq, _ := strconv.Atoi(lastParts[1])
+    lastParts := strings.Split(last.ID, "-")
+    lastMs, _ := strconv.Atoi(lastParts[0])
+    lastSeq, _ := strconv.Atoi(lastParts[1])
 
-		if newMs < lastMs || (newMs == lastMs && newSeq <= lastSeq) {
-			conn.Write([]byte("-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n"))
-			return
-		}
-	}
+    if newMs < lastMs || (newMs == lastMs && newSeq <= lastSeq) {
+		mu.Unlock()
+        conn.Write([]byte("-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n"))
+        return
+    }
+}
+	
 
 		//else so it means it is existed and stream type so we will just append in the end of the list
 		value.streamValue = append(value.streamValue, newEntry)
