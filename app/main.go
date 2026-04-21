@@ -19,6 +19,12 @@ type ValueWithExpire struct {
 }
 
 
+type StreamEntry struct {
+    ID string
+    Fields map[string]string
+}
+
+
 //this struct will be having all value types the glocal database hash map may have
 type ValueType struct {
 //but how we will know which type this value is ? we understand that both existed but just checking if one of them not null so it is not really good logic which will make us define just sring to store on it the key type
@@ -27,6 +33,7 @@ keyType string//this is to know which type this value is
 valueexpire ValueWithExpire//this is for the simple string type
 listValue []string//this is for the lists
 //here we can add more types like set and hash and so on 
+ streamValue []StreamEntry //and we need a list cause the stream is subset of strema entries and it is list cause we need the order and that cause the order is the main thing in the streams 
 }
 
 
@@ -92,6 +99,7 @@ and the deserlization is the vice versa and here casue as server we will send so
 
 //---------------------------------------------------------RESOURCES USED -----------------------------------------------------------------------------------------------------
 
+//this db will store inside it the streams too 
 db := make(map[string]ValueType)//here we define the shared resource
 waiters := make(map[string][]chan string)//here each listkey will storing on it channel for all clients that are waiting to be notified on it to can take an action specially the clients that are bocking to get item to delete it 
 
@@ -522,6 +530,59 @@ mu.Unlock()
 		//and that until now without checking the real data type
 		conn.Write([]byte(fmt.Sprintf("+%s\r\n", value.keyType)))
 	}
+} else if (command =="XADD"){
+	//we append the new stream entry into the end of hte list 
+	//and if we want to add entry to not existed stream we will need to create it first auto
+	streamKey :=splitted[4]
+	entryId :=splitted[6]
+	//and then we will get unkown ley value pairs so we need to get the len to can get them 
+	
+	//first we need to define the fields of the entry first as map of string string 
+    fields := make(map[string]string)
+
+	//now we need to get and full its values in the fields to be prepared
+	for i := 8; i < len(splitted); i += 2 {
+		//now according to the rule of donot trust the user what about if he sending key without its field so we will not add it 
+		//and so we will need to check
+		if i+1 < len(splitted) {
+			fields[splitted[i]] = splitted[i+1]
+		}
+	}
+
+	//prepare the new entry and making it
+	newEntry := StreamEntry{
+		ID: entryId,
+		Fields: fields,
+	}
+
+	//first thing we will check if the streamkey existed or no cause if it is no so we will need to make new stream before continue
+	//so making new entry in the db and make its type is stream
+	//and cause we will dealing with the db which is the shared resource so we will need to lock the lock
+	mu.Lock()
+	value, exists := db[streamKey]
+
+	if !exists {
+		db[streamKey] = ValueType{
+			keyType: "stream",
+			streamValue: []StreamEntry{newEntry},
+		}
+		mu.Unlock()
+	} else {
+		//if the same keyname existed we also need to cehck cause this name maybe for another dataype not the stream
+		if value.keyType != "stream" {
+			mu.Unlock()
+			conn.Write([]byte("-ERR wrong type of value\r\n"))
+			return
+		}
+
+		//else so it means it is existed and stream type so we will just append in the end of the list
+		value.streamValue = append(value.streamValue, newEntry)
+		db[streamKey] = value
+		mu.Unlock()
+	}
+
+	//we return back in the end the id of the newly added entry as a bulk string 
+	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(entryId), entryId)))
 }
 
 
