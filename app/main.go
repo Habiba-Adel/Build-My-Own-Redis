@@ -794,8 +794,27 @@ mu.Unlock()
 } else if (command == "XREAD"){
 
 	//xread command in general can read from one stream key or more in this current stage we will handle if it is one stream
-	streamKey := splitted[6]
-    startId := splitted[8]
+	streamsIndex := -1
+    for i := 0; i < len(splitted); i++ {
+        if strings.ToUpper(splitted[i]) == "STREAMS" {
+            streamsIndex = i
+            break
+        }
+    }
+
+	total := len(splitted) - (streamsIndex + 1)
+    numStreams := total / 2
+
+
+	response := ""
+    countStreams := 0
+
+    for i := 0; i < numStreams; i++ {
+
+        streamKey := splitted[streamsIndex+1+i]
+        startId   := splitted[streamsIndex+1+numStreams+i]
+
+
 
 	parts := strings.Split(startId, "-")
     startMs, _ := strconv.Atoi(parts[0])
@@ -836,33 +855,35 @@ mu.Unlock()
         continue
     }
 
+	countStreams++
+
 
 	//now lets prepare the result to return it
-	response := "*1\r\n" // one stream
+	 // build this stream block
+        streamResp := "*2\r\n"
+        streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(streamKey), streamKey)
+        streamResp += fmt.Sprintf("*%d\r\n", len(matching))
 
-    // [stream_key, entries]
-    response += "*2\r\n"
+        for _, entry := range matching {
+            streamResp += "*2\r\n"
+            streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
 
-    // stream key
-    response += fmt.Sprintf("$%d\r\n%s\r\n", len(streamKey), streamKey)
-
-    // entries array
-    response += fmt.Sprintf("*%d\r\n", len(matching))
-
-    for _, entry := range matching {
-        response += "*2\r\n"
-
-        // entry ID
-        response += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
-
-        // fields
-        response += fmt.Sprintf("*%d\r\n", len(entry.Fields))
-        for _, f := range entry.Fields {
-            response += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
+            streamResp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
+            for _, f := range entry.Fields {
+                streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
+            }
         }
+
+        response += streamResp
     }
 
-    conn.Write([]byte(response))
+    if countStreams == 0 {
+        conn.Write([]byte("*0\r\n"))
+        continue
+    }
+
+    finalResp := fmt.Sprintf("*%d\r\n%s", countStreams, response)
+    conn.Write([]byte(finalResp))
 
 
 
