@@ -816,7 +816,7 @@ mu.Unlock()
 
 
 
-else if (command == "XREAD") {
+} else if (command == "XREAD") {
     isBlocking := false
     blockMs := 0
     for i, s := range splitted {
