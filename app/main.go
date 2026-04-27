@@ -927,7 +927,7 @@ for i, s := range splitted {
         }
     }
 	blockingHandled = true
-break
+break outerLoop
 }
 //but if there is no blocking so we just wiill continue to get the next stream
 continue
