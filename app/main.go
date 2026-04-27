@@ -638,8 +638,8 @@ mu.Unlock()
 	//now we need to catch the last entry in the strwam list
 
 	var fields []string
-    for i := 8; i < len(splitted); i += 2 {
-    if i+1 < len(splitted) && splitted[i] != "" {
+    for i := 10; i < len(splitted); i += 2 {
+    if i+1 < len(splitted) && splitted[i] != "" && splitted[i+1] != ""  {
 		//and then appending the key , value
         fields = append(fields, splitted[i], splitted[i+1])
     }
@@ -774,7 +774,7 @@ mu.Unlock()
         // first element: entry id as bulk string
         response += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
         // second element: fields array
-       // response += fmt.Sprintf("*%d\r\n", len(entry.Fields))
+        response += fmt.Sprintf("*%d\r\n", len(entry.Fields))
         for _, f := range entry.Fields {
             response += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
         }
