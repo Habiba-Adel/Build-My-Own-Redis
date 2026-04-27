@@ -119,8 +119,10 @@ and the deserlization is the vice versa and here casue as server we will send so
 //this db will store inside it the streams too 
 db := make(map[string]ValueType)//here we define the shared resource
 waiters := make(map[string][]chan string)//here each listkey will storing on it channel for all clients that are waiting to be notified on it to can take an action specially the clients that are bocking to get item to delete it 
-streamWaiters := make(map[string][]chan StreamEntry) //this is the waiters for the strams 
-
+streamWaiters := make(map[string][]chan struct {
+    key   string
+    entry StreamEntry
+}) //this is the waiters for the streams
 //now lets define the mutex that will protect this shared resource
 var mu sync.Mutex
 
