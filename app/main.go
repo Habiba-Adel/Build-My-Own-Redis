@@ -924,6 +924,8 @@ for i, s := range splitted {
         }
     }
 }
+//but if there is no blocking so we just will continue to get the next stream
+continue
     }
 
 	countStreams++
