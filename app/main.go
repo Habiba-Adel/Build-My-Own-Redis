@@ -720,6 +720,7 @@ mu.Unlock()
         startSeq = 0
     }
 
+	//if the start date sending - so we will have in the parts "" "" and the empty array converted to 0 which already handling the query with -
 
 
 
@@ -730,6 +731,7 @@ mu.Unlock()
     if len(endParts) == 2 {
         endSeq, _ = strconv.Atoi(endParts[1])
     } else {
+		//this check is also handled the stage of the query with using + 
         endSeq = 9999999999
     }
 
@@ -779,6 +781,81 @@ mu.Unlock()
         // first element: entry id as bulk string
         response += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
         // second element: fields array
+        response += fmt.Sprintf("*%d\r\n", len(entry.Fields))
+        for _, f := range entry.Fields {
+            response += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
+        }
+    }
+
+    conn.Write([]byte(response))
+
+
+
+} else if (command == "XREAD"){
+
+	//xread command in general can read from one stream key or more in this current stage we will handle if it is one stream
+	streamKey := splitted[6]
+    startId := splitted[8]
+
+	parts := strings.Split(startId, "-")
+    startMs, _ := strconv.Atoi(parts[0])
+
+	startSeq := 0
+    if len(parts) == 2 {
+        startSeq, _ = strconv.Atoi(parts[1])
+    }
+
+	//now lets get the stream and as we know that redis take snapshot
+	 mu.Lock()
+    value, exists := db[streamKey]
+    mu.Unlock()
+
+	//and if the stream key not existed here we will not make new stream key for it and save it cause here we do not write or add we just read
+    if !exists || value.keyType != "stream" {
+        conn.Write([]byte("*0\r\n"))
+        continue
+    }
+
+	//now lets going through this stream key entries and filter them but here there is another difference between it and the xrange that it EXCLUSIVE
+	 var matching []StreamEntry
+
+    for _, entry := range value.streamValue {
+        entryParts := strings.Split(entry.ID, "-")
+        entryMs, _ := strconv.Atoi(entryParts[0])
+        entrySeq, _ := strconv.Atoi(entryParts[1])
+
+        // strictly greater than start ID
+        if entryMs > startMs || (entryMs == startMs && entrySeq > startSeq) {
+            matching = append(matching, entry)
+        }
+    }
+
+	//now maybe there is no entries so we need to return empty array
+	if len(matching) == 0 {
+        conn.Write([]byte("*0\r\n"))
+        continue
+    }
+
+
+	//now lets prepare the result to return it
+	response := "*1\r\n" // one stream
+
+    // [stream_key, entries]
+    response += "*2\r\n"
+
+    // stream key
+    response += fmt.Sprintf("$%d\r\n%s\r\n", len(streamKey), streamKey)
+
+    // entries array
+    response += fmt.Sprintf("*%d\r\n", len(matching))
+
+    for _, entry := range matching {
+        response += "*2\r\n"
+
+        // entry ID
+        response += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
+
+        // fields
         response += fmt.Sprintf("*%d\r\n", len(entry.Fields))
         for _, f := range entry.Fields {
             response += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
