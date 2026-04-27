@@ -579,14 +579,14 @@ mu.Unlock()
 	msStr := parts[0]
 	seqStr := parts[1]
 
-	ms, err := strconv.Atoi(msStr)
+	var err error
+	ms, err = strconv.Atoi(msStr)
 	if err != nil {
 		conn.Write([]byte("-ERR invalid stream ID\r\n"))
 		continue
 	}
 
 	//now what about if the user wants enter to me number-* so we need to generate the seq number so lets
-	var seq int 
 	if seqStr == "*" {
 
 		//first we need to check if the stream key existed or no and if not make one for it
