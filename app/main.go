@@ -638,7 +638,7 @@ mu.Unlock()
 	//now we need to catch the last entry in the strwam list
 
 	var fields []string
-    for i := 10; i < len(splitted); i += 2 {
+    for i := 8; i < len(splitted); i += 2 {
     if i+1 < len(splitted) && splitted[i] != "" && splitted[i+1] != ""  {
 		//and then appending the key , value
         fields = append(fields, splitted[i], splitted[i+1])
