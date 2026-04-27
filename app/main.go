@@ -934,23 +934,74 @@ mu.Unlock()
         continue
     }
     
-   ch := make(chan StreamWaitResult, 1)
-    
-    // Register this client as a waiter for ALL requested streams
+    // BLOCKING MODE - Fix: Check again under mutex before blocking
+    // There's a race condition where data might have been added between the check above and registering the waiter
     mu.Lock()
+    shouldBlock := true
+    for i := 0; i < numStreams && shouldBlock; i++ {
+        streamKey := streamKeys[i]
+        startId := startIds[i]
+        
+        parts := strings.Split(startId, "-")
+        startMs, _ := strconv.Atoi(parts[0])
+        startSeq := 0
+        if len(parts) == 2 {
+            startSeq, _ = strconv.Atoi(parts[1])
+        }
+        
+        value, exists := db[streamKey]
+        if exists && value.keyType == "stream" {
+            for _, entry := range value.streamValue {
+                entryParts := strings.Split(entry.ID, "-")
+                entryMs, _ := strconv.Atoi(entryParts[0])
+                entrySeq, _ := strconv.Atoi(entryParts[1])
+                
+                if entryMs > startMs || (entryMs == startMs && entrySeq > startSeq) {
+                    // Found data! Don't block
+                    results = append(results, StreamData{
+                        key:     streamKey,
+                        entries: []StreamEntry{entry},
+                    })
+                    shouldBlock = false
+                    break
+                }
+            }
+        }
+    }
+    
+    if !shouldBlock {
+        mu.Unlock()
+        // Return the data we found
+        resp := fmt.Sprintf("*%d\r\n", len(results))
+        for _, rd := range results {
+            resp += "*2\r\n"
+            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(rd.key), rd.key)
+            resp += fmt.Sprintf("*%d\r\n", len(rd.entries))
+            for _, entry := range rd.entries {
+                resp += "*2\r\n"
+                resp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
+                resp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
+                for _, field := range entry.Fields {
+                    resp += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
+                }
+            }
+        }
+        conn.Write([]byte(resp))
+        continue
+    }
+    
+    // Now register the waiter
+    ch := make(chan StreamWaitResult, 1)
     for i := 0; i < numStreams; i++ {
         streamKey := streamKeys[i]
-        // We'll store the channel along with the requested start ID
-        // For simplicity, we'll create a wrapper that includes the start ID check
         streamWaiters[streamKey] = append(streamWaiters[streamKey], ch)
     }
     mu.Unlock()
     
-    // Now wait for data
+    // Wait for data or timeout
     if blockMs == 0 {
         // Block forever
         result := <-ch
-        // Build response for single stream
         resp := "*1\r\n"
         resp += "*2\r\n"
         resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.key), result.key)
@@ -978,7 +1029,7 @@ mu.Unlock()
             }
             conn.Write([]byte(resp))
         case <-time.After(time.Duration(blockMs) * time.Millisecond):
-            // Remove this waiter from all streams
+            // Timeout - remove waiter from all streams
             mu.Lock()
             for i := 0; i < numStreams; i++ {
                 streamKey := streamKeys[i]
