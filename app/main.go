@@ -68,14 +68,6 @@ var streamSeq = make(map[string]map[int]int)
 // }
 
 
-
-
-
-
-
-
-//--------------------------------------------------- MAIN FUNCTION
-
 func main() {
 	// // You can use print statements as follows for debugging, they'll be visible when running tests.
 fmt.Println("Logs from your program will appear here!")
@@ -86,7 +78,6 @@ l,err := net.Listen("tcp","0.0.0.0:6379")//IN ALL GO STANDARD LIBRARY THE FIRST 
 if err != nil {
 	fmt.Println("failed to bind to port 6379",err.Error())
 	os.Exit(1)
-	//return
 }
 
 //and the accept here meaning i accpet this active cconnection from the client so i can easily see the content of this connection
@@ -120,13 +111,7 @@ and the deserlization is the vice versa and here casue as server we will send so
 //this db will store inside it the streams too 
 db := make(map[string]ValueType)//here we define the shared resource
 waiters := make(map[string][]chan string)//here each listkey will storing on it channel for all clients that are waiting to be notified on it to can take an action specially the clients that are bocking to get item to delete it 
-type StreamWaitResult struct {
-    key   string
-    entry StreamEntry
-}
-
-streamWaiters := make(map[string][]chan StreamWaitResult)
-
+streamWaiters := make(map[string][]chan StreamEntry) //this is the waiters for the strams 
 
 //now lets define the mutex that will protect this shared resource
 var mu sync.Mutex
@@ -712,16 +697,20 @@ mu.Unlock()
 		//else so it means it is existed and stream type so we will just append in the end of the list
 		value.streamValue = append(value.streamValue, newEntry)
 		db[streamKey] = value
-		//here after appending the entry into to the stream i will just need to notify if there is any waiters in this stream key
-
-		if len(streamWaiters[streamKey]) > 0 {
-    result := StreamWaitResult{key: streamKey, entry: newEntry}
-    ch := streamWaiters[streamKey][0]
-    streamWaiters[streamKey] = streamWaiters[streamKey][1:]
-    ch <- result   // non-blocking because buffered
-}
 		mu.Unlock()
 
+
+		//here after appending the entry into to the stream i will just need to notify if there is any waiters in this stream key
+		mu.Lock()
+waiters := streamWaiters[streamKey]
+mu.Unlock()
+
+for _, ch := range waiters {
+    select {
+    case ch <- newEntry:
+    default:
+    }
+}
 	}
 
 	//we return back in the end the id of the newly added entry as a bulk string 
@@ -816,165 +805,236 @@ mu.Unlock()
 
 
 
-} else if (command == "XREAD") {
-    isBlocking := false
-    blockMs := 0
-    for i, s := range splitted {
-        if strings.ToUpper(s) == "BLOCK" {
-            isBlocking = true
-            if i+1 < len(splitted) {
-                blockMs, _ = strconv.Atoi(splitted[i+1])
-            }
-            break
-        }
-    }
+} else if (command == "XREAD"){
 
-    streamsIndex := -1
+
+	//we need to check if the blocking existed and passed in
+	blockMs := -1
+
+for i := 0; i < len(splitted); i++ {
+    if strings.ToUpper(splitted[i]) == "BLOCK" {
+        ms, _ := strconv.Atoi(splitted[i+1])
+        blockMs = ms
+        break
+    }
+}
+
+
+
+
+	//xread command in general can read from one stream key or more in this current stage we will handle if it is one stream
+	streamsIndex := -1
     for i := 0; i < len(splitted); i++ {
         if strings.ToUpper(splitted[i]) == "STREAMS" {
             streamsIndex = i
             break
         }
     }
-    if streamsIndex == -1 {
-        conn.Write([]byte("-ERR wrong number of arguments\r\n"))
-        continue
-    }
 
-    total := len(splitted) - (streamsIndex + 1)
+	total := len(splitted) - (streamsIndex + 1)
     numStreams := total / 2
 
-    streamKeys := make([]string, numStreams)
-    startIds := make([]string, numStreams)
+
+	response := ""
+    countStreams := 0
+
     for i := 0; i < numStreams; i++ {
-        streamKeys[i] = splitted[streamsIndex+1+i]
-        startIds[i] = splitted[streamsIndex+1+numStreams+i]
+
+        streamKey := splitted[streamsIndex+1+i]
+        startId   := splitted[streamsIndex+1+numStreams+i]
+
+
+
+	parts := strings.Split(startId, "-")
+    startMs, _ := strconv.Atoi(parts[0])
+
+	startSeq := 0
+    if len(parts) == 2 {
+        startSeq, _ = strconv.Atoi(parts[1])
     }
 
-    // === Check for data that already exists ===
-    type StreamData struct {
-        key     string
-        entries []StreamEntry
-    }
-    var results []StreamData
-
-    mu.Lock()
-    for i := 0; i < numStreams; i++ {
-        sk := streamKeys[i]
-        sid := startIds[i]
-
-        parts := strings.Split(sid, "-")
-        startMs, _ := strconv.Atoi(parts[0])
-        startSeq := 0
-        if len(parts) == 2 {
-            startSeq, _ = strconv.Atoi(parts[1])
-        }
-
-        v, exists := db[sk]
-        if !exists || v.keyType != "stream" {
-            continue
-        }
-
-        var matching []StreamEntry
-        for _, e := range v.streamValue {
-            ep := strings.Split(e.ID, "-")
-            ems, _ := strconv.Atoi(ep[0])
-            eseq, _ := strconv.Atoi(ep[1])
-            if ems > startMs || (ems == startMs && eseq > startSeq) {
-                matching = append(matching, e)
-            }
-        }
-        if len(matching) > 0 {
-            results = append(results, StreamData{key: sk, entries: matching})
-        }
-    }
+	//now lets get the stream and as we know that redis take snapshot
+	 mu.Lock()
+    value, exists := db[streamKey]
     mu.Unlock()
 
-    if len(results) > 0 {
-        // Build response for immediate data
-        resp := fmt.Sprintf("*%d\r\n", len(results))
-        for _, r := range results {
-            resp += "*2\r\n"
-            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(r.key), r.key)
-            resp += fmt.Sprintf("*%d\r\n", len(r.entries))
-            for _, e := range r.entries {
-                resp += "*2\r\n"
-                resp += fmt.Sprintf("$%d\r\n%s\r\n", len(e.ID), e.ID)
-                resp += fmt.Sprintf("*%d\r\n", len(e.Fields))
-                for _, f := range e.Fields {
-                    resp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
-                }
-            }
-        }
-        conn.Write([]byte(resp))
+	//and if the stream key not existed here we will not make new stream key for it and save it cause here we do not write or add we just read
+	//but in multiple streams we will not return we will just skipp the current stream cause it has no entries 
+    if !exists || value.keyType != "stream" {
+        //conn.Write([]byte("*0\r\n"))
         continue
     }
 
-    if !isBlocking {
-        conn.Write([]byte("*0\r\n"))
+	//now lets going through this stream key entries and filter them but here there is another difference between it and the xrange that it EXCLUSIVE
+	 var matching []StreamEntry
+
+    for _, entry := range value.streamValue {
+        entryParts := strings.Split(entry.ID, "-")
+        entryMs, _ := strconv.Atoi(entryParts[0])
+        entrySeq, _ := strconv.Atoi(entryParts[1])
+
+        // strictly greater than start ID
+        if entryMs > startMs || (entryMs == startMs && entrySeq > startSeq) {
+            matching = append(matching, entry)
+        }
+    }
+
+	//now maybe there is no entries so we need to return empty array
+	//if the given existed stream key existed? but has no entries available so just skip 
+	if len(matching) == 0 {
+       // conn.Write([]byte("*0\r\n"))
         continue
     }
 
-    // === BLOCKING ===
-    ch := make(chan StreamWaitResult, 1)
+	countStreams++
 
-    mu.Lock()
-    for _, sk := range streamKeys {
-        if streamWaiters[sk] == nil {
-            streamWaiters[sk] = []chan StreamWaitResult{}
-        }
-        streamWaiters[sk] = append(streamWaiters[sk], ch)
-    }
-    mu.Unlock()
 
-    var gotResult StreamWaitResult
-    timedOut := false
+	//now lets prepare the result to return it
+	 // build this stream block
+        streamResp := "*2\r\n"
+        streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(streamKey), streamKey)
+        streamResp += fmt.Sprintf("*%d\r\n", len(matching))
 
-    if blockMs == 0 {
-        gotResult = <-ch
-    } else {
-        select {
-        case gotResult = <-ch:
-        case <-time.After(time.Duration(blockMs) * time.Millisecond):
-            timedOut = true
-        }
-    }
+        for _, entry := range matching {
+            streamResp += "*2\r\n"
+            streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
 
-    // Cleanup channel from all registered streams (safe reverse loop)
-    mu.Lock()
-    for _, sk := range streamKeys {
-        if chans, ok := streamWaiters[sk]; ok {
-            for j := len(chans) - 1; j >= 0; j-- {
-                if chans[j] == ch {
-                    streamWaiters[sk] = append(chans[:j], chans[j+1:]...)
-                    break
-                }
-            }
-            if len(streamWaiters[sk]) == 0 {
-                delete(streamWaiters, sk)
+            streamResp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
+            for _, f := range entry.Fields {
+                streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
             }
         }
-    }
-    mu.Unlock()
 
-    if timedOut {
-        conn.Write([]byte("*-1\r\n"))
-        continue
+        response += streamResp
     }
 
-    // Unblocked: send the entry (this stage uses 1 stream)
-    resp := "*1\r\n*2\r\n"
-    resp += fmt.Sprintf("$%d\r\n%s\r\n", len(gotResult.key), gotResult.key)
-    resp += "*1\r\n*2\r\n"
-    resp += fmt.Sprintf("$%d\r\n%s\r\n", len(gotResult.entry.ID), gotResult.entry.ID)
-    resp += fmt.Sprintf("*%d\r\n", len(gotResult.entry.Fields))
-    for _, f := range gotResult.entry.Fields {
-        resp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
-    }
-    conn.Write([]byte(resp))
+    // if countStreams == 0 {
+    //     conn.Write([]byte("*0\r\n"))
+    //     continue
+    // }
 
+	//now to enable the blocking too if we already having data so we just sending the data
+	if countStreams > 0 {
+    finalResp := fmt.Sprintf("*%d\r\n%s", countStreams, response)
+    conn.Write([]byte(finalResp))
+    continue
 }
 
+//but if there is no data and there is no blocking option too we just need to send null array
+if blockMs == -1 {
+    conn.Write([]byte("*-1\r\n"))
+    continue
+}
+
+//if we reach to here that means that we will blocking 
+ch := make(chan StreamEntry, 1)
+
+for i := 0; i < numStreams; i++ {
+    key := splitted[streamsIndex+1+i]
+    streamWaiters[key] = append(streamWaiters[key], ch)
+}
+
+//  wait
+var entry StreamEntry
+var timedOut bool
+
+if blockMs == 0 {
+    entry = <-ch
+} else {
+    select {
+    case entry = <-ch:
+    case <-time.After(time.Duration(blockMs) * time.Millisecond):
+        timedOut = true
+    }
+}
+
+//  remove waiter
+for i := 0; i < numStreams; i++ {
+    key := splitted[streamsIndex+1+i]
+   mu.Lock()
+waiters := streamWaiters[key]
+for j, c := range waiters {
+    if c == ch {
+        streamWaiters[key] = append(waiters[:j], waiters[j+1:]...)
+        break
+    }
+}
+mu.Unlock()
+}
+
+//  timeout
+if timedOut {
+    conn.Write([]byte("*-1\r\n"))
+    continue
+}
+
+response = ""
+countStreams = 0
+
+for i := 0; i < numStreams; i++ {
+
+    streamKey := splitted[streamsIndex+1+i]
+    startId   := splitted[streamsIndex+1+numStreams+i]
+
+    parts := strings.Split(startId, "-")
+    startMs, _ := strconv.Atoi(parts[0])
+
+    startSeq := 0
+    if len(parts) == 2 {
+        startSeq, _ = strconv.Atoi(parts[1])
+    }
+
+    mu.Lock()
+    value, exists := db[streamKey]
+    mu.Unlock()
+
+    if !exists || value.keyType != "stream" {
+        continue
+    }
+
+    var matching []StreamEntry
+
+    for _, e := range value.streamValue {
+        ep := strings.Split(e.ID, "-")
+        ms, _ := strconv.Atoi(ep[0])
+        seq, _ := strconv.Atoi(ep[1])
+
+        if ms > startMs || (ms == startMs && seq > startSeq) {
+            matching = append(matching, e)
+        }
+    }
+
+    if len(matching) == 0 {
+        continue
+    }
+
+    countStreams++
+
+    streamResp := "*2\r\n"
+    streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(streamKey), streamKey)
+    streamResp += fmt.Sprintf("*%d\r\n", len(matching))
+
+    for _, e := range matching {
+        streamResp += "*2\r\n"
+        streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(e.ID), e.ID)
+
+        streamResp += fmt.Sprintf("*%d\r\n", len(e.Fields))
+        for _, f := range e.Fields {
+            streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
+        }
+    }
+
+    response += streamResp
+}
+
+if countStreams == 0 {
+    conn.Write([]byte("*-1\r\n"))
+} else {
+    finalResp := fmt.Sprintf("*%d\r\n%s", countStreams, response)
+    conn.Write([]byte(finalResp))
+}
+
+}
 
 
 }//for loopa
