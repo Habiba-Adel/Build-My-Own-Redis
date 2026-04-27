@@ -972,7 +972,7 @@ else if (command == "XREAD") {
         resp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
     }
     conn.Write([]byte(resp))
-}
+
 }
 
 
