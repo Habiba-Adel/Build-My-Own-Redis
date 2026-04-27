@@ -72,12 +72,19 @@ var streamSeq = make(map[string]map[int]int)
 
 // ------------------------------------------------ HELPER FUNCTIONS -----------------
 func writeXReadSingle(conn net.Conn, streamKey string, entry StreamEntry) {
+    // Top-level array with 1 element (1 stream)
     resp := "*1\r\n"
+    // Each stream is an array of 2: [key, entries_array]
     resp += "*2\r\n"
+    // Key as bulk string
     resp += fmt.Sprintf("$%d\r\n%s\r\n", len(streamKey), streamKey)
+    // Entries array
     resp += "*1\r\n"
+    // Each entry is an array of 2: [id, fields_array]
     resp += "*2\r\n"
+    // Entry ID as bulk string
     resp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
+    // Fields array
     resp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
     for _, f := range entry.Fields {
         resp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
