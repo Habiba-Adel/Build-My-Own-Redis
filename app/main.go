@@ -21,7 +21,13 @@ type ValueWithExpire struct {
 
 type StreamEntry struct {
     ID string
-    Fields map[string]string
+   // Fields map[string]string
+
+   Fields []string
+
+   //there is a question here about why we chaning the fields from map to list?
+   //and that cause in the xrange we will need to print or return for the user the fields as the same order he entered them 
+   //so the order of the insertion will be important here
 }
 
 
@@ -631,18 +637,13 @@ mu.Unlock()
 	
 	//now we need to catch the last entry in the strwam list
 
-	//first we need to define the fields of the entry first as map of string string 
-    fields := make(map[string]string)
-
-	//now we need to get and full its values in the fields to be prepared
-	for i := 8; i < len(splitted); i += 2 {
-		//now according to the rule of donot trust the user what about if he sending key without its field so we will not add it 
-		//and so we will need to check
-		if i+1 < len(splitted) {
-			fields[splitted[i]] = splitted[i+1]
-		}
-	}
-
+	var fields []string
+    for i := 8; i < len(splitted); i += 2 {
+    if i+1 < len(splitted) && splitted[i] != "" {
+		//and then appending the key , value
+        fields = append(fields, splitted[i], splitted[i+1])
+    }
+}
 	//prepare the new entry and making it
 	newEntry := StreamEntry{
 		ID: entryId,
@@ -695,6 +696,94 @@ mu.Unlock()
 
 	//we return back in the end the id of the newly added entry as a bulk string 
 	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(entryId), entryId)))
+} else if (command == "XRANGE"){
+
+	//its main goal is to retrieve a range of entries from a stream so it takes start id and the end id
+	//and the seq num is optional its okay if the user not pass it and we will put for its start =0 and for end its max 
+    streamKey := splitted[4]
+    startId := splitted[6]
+    endId := splitted[8]
+
+
+	//then preparing the start id and handle if the user not enter its seq number to put it as 0
+	var startMs, startSeq int
+    startParts := strings.Split(startId, "-")
+    startMs, _ = strconv.Atoi(startParts[0])
+    if len(startParts) == 2 {
+        startSeq, _ = strconv.Atoi(startParts[1])
+    } else {
+        startSeq = 0
+    }
+
+
+
+
+	//now preparing the end date and handle if the user not enter its seq number to put it very large max number
+	var endMs, endSeq int
+    endParts := strings.Split(endId, "-")
+    endMs, _ = strconv.Atoi(endParts[0])
+    if len(endParts) == 2 {
+        endSeq, _ = strconv.Atoi(endParts[1])
+    } else {
+        endSeq = 9999999999
+    }
+
+
+	//now we need to get the stream from the db to then starting querying in the range
+	//now in this there is 2 approaches the first is to get snapshot of what already existed in the current stream ket from the entries and if there is any one add we will not print them
+	//or just we will blocking anyone else to add new stream entries in this stream key until we get query 
+
+	//WHICH ONE TO CHOOSE?
+	//what already redis done is to get snapshot but why it takes this decision?
+
+
+
+	//now we get copy(snapshot) of the current stream entries
+	mu.Lock()
+    value, exists := db[streamKey]
+    mu.Unlock()
+
+    if !exists || value.keyType != "stream" {
+        conn.Write([]byte("*0\r\n"))
+        continue
+    }
+
+	//now lets preparing the array of the stream entries that >=start id and <=end id
+	var matchingEntries []StreamEntry
+    for _, entry := range value.streamValue {
+        // parse entry id
+        entryParts := strings.Split(entry.ID, "-")
+        entryMs, _ := strconv.Atoi(entryParts[0])
+        entrySeq, _ := strconv.Atoi(entryParts[1])
+
+        // check if entry is within range (inclusive)
+        afterStart := entryMs > startMs || (entryMs == startMs && entrySeq >= startSeq)
+        beforeEnd := entryMs < endMs || (entryMs == endMs && entrySeq <= endSeq)
+
+        if afterStart && beforeEnd {
+            matchingEntries = append(matchingEntries, entry)
+        }
+    }
+
+
+	//now just the last step here is to just preparing the RESP array response and return it
+	response := fmt.Sprintf("*%d\r\n", len(matchingEntries))
+    for _, entry := range matchingEntries {
+        // each entry is array of 2: [id, fields_array]
+        response += "*2\r\n"
+        // first element: entry id as bulk string
+        response += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
+        // second element: fields array
+        response += fmt.Sprintf("*%d\r\n", len(entry.Fields))
+        for _, f := range entry.Fields {
+            response += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
+        }
+    }
+
+    conn.Write([]byte(response))
+
+
+
 }
 
 
