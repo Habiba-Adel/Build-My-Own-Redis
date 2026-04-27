@@ -830,8 +830,9 @@ mu.Unlock()
     mu.Unlock()
 
 	//and if the stream key not existed here we will not make new stream key for it and save it cause here we do not write or add we just read
+	//but in multiple streams we will not return we will just skipp the current stream cause it has no entries 
     if !exists || value.keyType != "stream" {
-        conn.Write([]byte("*0\r\n"))
+        //conn.Write([]byte("*0\r\n"))
         continue
     }
 
@@ -850,8 +851,9 @@ mu.Unlock()
     }
 
 	//now maybe there is no entries so we need to return empty array
+	//if the given existed stream key existed? but has no entries available so just skip 
 	if len(matching) == 0 {
-        conn.Write([]byte("*0\r\n"))
+       // conn.Write([]byte("*0\r\n"))
         continue
     }
 
