@@ -43,6 +43,9 @@ listValue []string//this is for the lists
 var _ = net.Listen
 var _ = os.Exit
 
+//this cause we will use it in the streaming to save the last seq number to make the operation more easier and faster
+//and we make it map of map cause for each stream for each timestamp we have its own sequence numbers 
+var streamSeq = make(map[string]map[int]int)
 
 
 
@@ -559,20 +562,51 @@ mu.Unlock()
 	msStr := parts[0]
 	seqStr := parts[1]
 
-	newMs, err1 := strconv.Atoi(msStr)
-	newSeq, err2 := strconv.Atoi(seqStr)
-
-	//ensure the conversion happened correctly and there is no errors happened 
-	if err1 != nil || err2 != nil {
+	ms, err := strconv.Atoi(msStr)
+	if err != nil {
 		conn.Write([]byte("-ERR invalid stream ID\r\n"))
 		continue
 	}
 
-	//adding the special case too that the entry id can not be 0-0
-	if entryId == "0-0" {
-		conn.Write([]byte("-ERR The ID specified in XADD must be greater than 0-0\r\n"))
-		continue
-	}
+	//now what about if the user wants enter to me number-* so we need to generate the seq number so lets
+	var seq int 
+	if seqStr == "*" {
+
+		//first we need to check if the stream key existed or no and if not make one for it
+        if _, ok := streamSeq[streamKey]; !ok {
+            streamSeq[streamKey] = make(map[int]int)
+        }
+
+		//then accessing the last seq entering for this milleseconds for this stream key
+        lastSeq, exists := streamSeq[streamKey][ms]
+        if !exists {
+            if ms == 0 {
+                seq = 1 // special case
+            } else {
+				//when the milleseconds is already existed and not 0 so we can start with 0 in the seq
+                seq = 0 // normal case
+            }
+        } else {
+            seq = lastSeq + 1
+        }
+
+        streamSeq[streamKey][ms] = seq
+        entryId = fmt.Sprintf("%d-%d", ms, seq)
+
+    } else {
+		//just the normal case 
+        seq, err = strconv.Atoi(seqStr)
+        if err != nil {
+            conn.Write([]byte("-ERR invalid stream ID\r\n"))
+            continue
+        }
+    }
+
+  // validate that 0-0 is not allowed
+    if ms == 0 && seq == 0 {
+        conn.Write([]byte("-ERR The ID specified in XADD must be greater than 0-0\r\n"))
+        continue
+    }
 
 	
 	//now we need to catch the last entry in the strwam list
@@ -598,6 +632,7 @@ mu.Unlock()
 	//first thing we will check if the streamkey existed or no cause if it is no so we will need to make new stream before continue
 	//so making new entry in the db and make its type is stream
 	//and cause we will dealing with the db which is the shared resource so we will need to lock the lock
+	
 	mu.Lock()
 	value, exists := db[streamKey]
 
