@@ -85,7 +85,8 @@ fmt.Println("Logs from your program will appear here!")
 l,err := net.Listen("tcp","0.0.0.0:6379")//IN ALL GO STANDARD LIBRARY THE FIRST CHARACTER IS UPPER CASE
 if err != nil {
 	fmt.Println("failed to bind to port 6379",err.Error())
-	os.Exit(1)
+	//os.Exit(1)
+	return
 }
 
 //and the accept here meaning i accpet this active cconnection from the client so i can easily see the content of this connection
