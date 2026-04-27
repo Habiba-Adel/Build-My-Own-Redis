@@ -659,7 +659,7 @@ mu.Unlock()
     lastMs, _ := strconv.Atoi(lastParts[0])
     lastSeq, _ := strconv.Atoi(lastParts[1])
 
-    if newMs < lastMs || (newMs == lastMs && newSeq <= lastSeq) {
+    if ms < lastMs || (ms == lastMs && seq <= lastSeq) {
 		mu.Unlock()
         conn.Write([]byte("-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n"))
         continue
