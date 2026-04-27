@@ -820,11 +820,9 @@ mu.Unlock()
 
 
 } else if (command == "XREAD") {
-    // Parse the command
+    // Parse BLOCK parameter
     isBlocking := false
     blockMs := 0
-    
-    // Find BLOCK parameter
     for i, s := range splitted {
         if strings.ToUpper(s) == "BLOCK" {
             isBlocking = true
@@ -852,7 +850,6 @@ mu.Unlock()
     total := len(splitted) - (streamsIndex + 1)
     numStreams := total / 2
     
-    // Collect stream keys and their starting IDs
     streamKeys := make([]string, numStreams)
     startIds := make([]string, numStreams)
     
@@ -861,20 +858,17 @@ mu.Unlock()
         startIds[i] = splitted[streamsIndex+1+numStreams+i]
     }
     
-    // Check for immediate data
-    type StreamData struct {
+    // Check for existing data (must be done under mutex)
+    mu.Lock()
+    var foundResults []struct {
         key     string
         entries []StreamEntry
     }
     
-    var results []StreamData
-    
-    mu.Lock()
     for i := 0; i < numStreams; i++ {
         streamKey := streamKeys[i]
         startId := startIds[i]
         
-        // Parse the start ID
         parts := strings.Split(startId, "-")
         startMs, _ := strconv.Atoi(parts[0])
         startSeq := 0
@@ -887,7 +881,6 @@ mu.Unlock()
             continue
         }
         
-        // Find entries greater than start ID
         var matching []StreamEntry
         for _, entry := range value.streamValue {
             entryParts := strings.Split(entry.ID, "-")
@@ -900,23 +893,22 @@ mu.Unlock()
         }
         
         if len(matching) > 0 {
-            results = append(results, StreamData{
-                key:     streamKey,
-                entries: matching,
-            })
+            foundResults = append(foundResults, struct {
+                key     string
+                entries []StreamEntry
+            }{streamKey, matching})
         }
     }
     mu.Unlock()
     
-    // If we have data, return it immediately
-    if len(results) > 0 {
-        // Build RESP response
-        resp := fmt.Sprintf("*%d\r\n", len(results))
-        for _, rd := range results {
+    // Return immediate data if found
+    if len(foundResults) > 0 {
+        resp := fmt.Sprintf("*%d\r\n", len(foundResults))
+        for _, fr := range foundResults {
             resp += "*2\r\n"
-            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(rd.key), rd.key)
-            resp += fmt.Sprintf("*%d\r\n", len(rd.entries))
-            for _, entry := range rd.entries {
+            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(fr.key), fr.key)
+            resp += fmt.Sprintf("*%d\r\n", len(fr.entries))
+            for _, entry := range fr.entries {
                 resp += "*2\r\n"
                 resp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
                 resp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
@@ -929,41 +921,44 @@ mu.Unlock()
         continue
     }
     
-    // If not blocking, return empty array
+    // Not blocking - return empty
     if !isBlocking {
         conn.Write([]byte("*0\r\n"))
         continue
     }
     
-    // BLOCKING MODE - Register waiter
-    mu.Lock()
+    // BLOCKING MODE
     ch := make(chan StreamWaitResult, 1)
+    
+    // Register waiter for all streams
+    mu.Lock()
     for i := 0; i < numStreams; i++ {
-        streamKey := streamKeys[i]
-        streamWaiters[streamKey] = append(streamWaiters[streamKey], ch)
+        streamWaiters[streamKeys[i]] = append(streamWaiters[streamKeys[i]], ch)
     }
     mu.Unlock()
     
-    // Wait for data or timeout
-    if blockMs == 0 {
-        // Block forever
-        result := <-ch
-        
-        // CRITICAL: Clean up the waiter from all streams
+    // Helper function to clean up
+    cleanup := func() {
         mu.Lock()
+        defer mu.Unlock()
         for i := 0; i < numStreams; i++ {
-            streamKey := streamKeys[i]
-            chans := streamWaiters[streamKey]
-            for j, c := range chans {
+            key := streamKeys[i]
+            waiters := streamWaiters[key]
+            for j, c := range waiters {
                 if c == ch {
-                    streamWaiters[streamKey] = append(chans[:j], chans[j+1:]...)
+                    streamWaiters[key] = append(waiters[:j], waiters[j+1:]...)
                     break
                 }
             }
         }
-        mu.Unlock()
+    }
+    
+    // Wait with timeout
+    if blockMs == 0 {
+        // Block forever
+        result := <-ch
+        cleanup()
         
-        // Send response
         resp := "*1\r\n"
         resp += "*2\r\n"
         resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.key), result.key)
@@ -979,21 +974,7 @@ mu.Unlock()
         // Block with timeout
         select {
         case result := <-ch:
-            // CRITICAL: Clean up the waiter from all streams
-            mu.Lock()
-            for i := 0; i < numStreams; i++ {
-                streamKey := streamKeys[i]
-                chans := streamWaiters[streamKey]
-                for j, c := range chans {
-                    if c == ch {
-                        streamWaiters[streamKey] = append(chans[:j], chans[j+1:]...)
-                        break
-                    }
-                }
-            }
-            mu.Unlock()
-            
-            // Send response
+            cleanup()
             resp := "*1\r\n"
             resp += "*2\r\n"
             resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.key), result.key)
@@ -1007,19 +988,7 @@ mu.Unlock()
             conn.Write([]byte(resp))
             
         case <-time.After(time.Duration(blockMs) * time.Millisecond):
-            // Timeout - clean up waiter
-            mu.Lock()
-            for i := 0; i < numStreams; i++ {
-                streamKey := streamKeys[i]
-                chans := streamWaiters[streamKey]
-                for j, c := range chans {
-                    if c == ch {
-                        streamWaiters[streamKey] = append(chans[:j], chans[j+1:]...)
-                        break
-                    }
-                }
-            }
-            mu.Unlock()
+            cleanup()
             conn.Write([]byte("*-1\r\n"))
         }
     }
