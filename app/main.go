@@ -923,8 +923,9 @@ for i, s := range splitted {
             conn.Write([]byte("*-1\r\n"))
         }
     }
+	continue
 }
-//but if there is no blocking so we just will continue to get the next stream
+//but if there is no blocking so we just wiill continue to get the next stream
 continue
     }
 
