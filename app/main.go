@@ -547,6 +547,7 @@ mu.Unlock()
 	//and if we want to add entry to not existed stream we will need to create it first auto
 	streamKey :=splitted[4]
 	entryId :=splitted[6]
+	var ms, seq int
 
 
 	// HANDLING THE FULLY AUTO GENERATED ENTRY ID
