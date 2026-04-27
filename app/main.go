@@ -648,7 +648,7 @@ mu.Unlock()
     }
 }
 
-}
+
 	//prepare the new entry and making it
 	newEntry := StreamEntry{
 		ID: entryId,
