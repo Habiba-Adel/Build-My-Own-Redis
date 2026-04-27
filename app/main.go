@@ -710,10 +710,11 @@ mu.Unlock()
 		//here after appending the entry into to the stream i will just need to notify if there is any waiters in this stream key
 
 		if len(streamWaiters[streamKey]) > 0 {
-    result := struct {
-        key     string
-        entry   StreamEntry
-    }{
+    type WaitResult struct {
+        key   string
+        entry StreamEntry
+    }
+    result := WaitResult{
         key:   streamKey,
         entry: newEntry,
     }
@@ -933,12 +934,13 @@ mu.Unlock()
         continue
     }
     
-    // Blocking mode - we need to wait for data on ALL streams
-    // Create a channel for this client
-    ch := make(chan struct {
-        key     string
-        entry   StreamEntry
-    }, 1)
+    type WaitResult struct {
+        key   string
+        entry StreamEntry
+    }
+    
+    ch := make(chan WaitResult, 1)
+
     
     // Register this client as a waiter for ALL requested streams
     mu.Lock()
