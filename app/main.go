@@ -904,8 +904,7 @@ for i, s := range splitted {
         resp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
     }
     conn.Write([]byte(resp))
-	blockingHandled = true
-break
+
 
     } else {
         select {
@@ -924,8 +923,7 @@ break
         conn.Write([]byte(resp))
         case <-time.After(time.Duration(blockMs) * time.Millisecond):
             conn.Write([]byte("*-1\r\n"))
-				blockingHandled = true
-break
+			
         }
     }
 	blockingHandled = true
