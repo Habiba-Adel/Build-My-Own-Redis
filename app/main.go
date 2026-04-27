@@ -924,6 +924,8 @@ break
         conn.Write([]byte(resp))
         case <-time.After(time.Duration(blockMs) * time.Millisecond):
             conn.Write([]byte("*-1\r\n"))
+				blockingHandled = true
+break
         }
     }
 	blockingHandled = true
