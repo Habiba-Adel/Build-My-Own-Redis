@@ -549,7 +549,23 @@ mu.Unlock()
 	entryId :=splitted[6]
 
 
-	//-------------------------------- validation logic for id first before the add logic ----------------------------
+	// HANDLING THE FULLY AUTO GENERATED ENTRY ID
+	if entryId == "*" {
+    ms = int(time.Now().UnixMilli())
+    if _, ok := streamSeq[streamKey]; !ok {
+        streamSeq[streamKey] = make(map[int]int)
+    }
+    lastSeq, exists := streamSeq[streamKey][ms]
+    if !exists {
+        seq = 0
+    } else {
+        seq = lastSeq + 1
+    }
+    streamSeq[streamKey][ms] = seq
+    entryId = fmt.Sprintf("%d-%d", ms, seq)
+    } else {
+
+//-------------------------------- validation logic for id first before the add logic ----------------------------
 	//the enrty id need to be valid so lets play with it to check
 	//there is an info that each id containing MILLISECONDS - SEQUENCE NUMBER and it is standard format 
 	
@@ -606,6 +622,9 @@ mu.Unlock()
     if ms == 0 && seq == 0 {
         conn.Write([]byte("-ERR The ID specified in XADD must be greater than 0-0\r\n"))
         continue
+    }
+
+
     }
 
 	
