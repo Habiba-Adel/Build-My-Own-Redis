@@ -71,21 +71,18 @@ var streamSeq = make(map[string]map[int]int)
 
 
 // ------------------------------------------------ HELPER FUNCTIONS -----------------
-func writeXReadSingle(conn net.Conn, entry StreamEntry) {
-	resp := "*1\r\n"
-	resp += "*2\r\n"
-	resp += fmt.Sprintf("$%d\r\n%s\r\n", len("stream"), "stream")
-
-	resp += "*1\r\n"
-	resp += "*2\r\n"
-	resp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
-
-	resp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
-	for _, f := range entry.Fields {
-		resp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
-	}
-
-	conn.Write([]byte(resp))
+func writeXReadSingle(conn net.Conn, streamKey string, entry StreamEntry) {
+    resp := "*1\r\n"
+    resp += "*2\r\n"
+    resp += fmt.Sprintf("$%d\r\n%s\r\n", len(streamKey), streamKey)
+    resp += "*1\r\n"
+    resp += "*2\r\n"
+    resp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
+    resp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
+    for _, f := range entry.Fields {
+        resp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
+    }
+    conn.Write([]byte(resp))
 }
 
 
@@ -914,7 +911,7 @@ for i, s := range splitted {
 		//that means there is data so there is no need for blocking 
 		results = append(results, streamResult{
 				key:     streamKey,
-				entries: matched,
+				entries: matching,
 			})
 		}
 	}
@@ -960,6 +957,10 @@ for i, s := range splitted {
 	}
 
 	//so now we have waiter on this request or this command so we need to make the channel to wait on this asked key streams
+	
+	
+	//----------BLOCKING SECTION
+	blockingStreamKey := splitted[streamsIndex+1]
 	ch := make(chan StreamEntry, 1)
 
 	for i := 0; i < numStreams; i++ {
@@ -974,14 +975,14 @@ for i, s := range splitted {
 	//now we have 2 options if the user give us specific time to block on it or without time
 	if blockMs == 0 {// this means it will block forever and there is no time given 
         entry := <-ch
-		writeXReadSingle(conn, entry)
-		return
+		writeXReadSingle(conn, blockingStreamKey, entry)
+		continue
 
 	} 
 
 		select {
 	case entry := <-ch:
-		writeXReadSingle(conn, entry)
+		writeXReadSingle(conn, blockingStreamKey, entry)
 
 	case <-time.After(time.Duration(blockMs) * time.Millisecond):
 		conn.Write([]byte("*-1\r\n"))
