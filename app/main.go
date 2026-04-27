@@ -835,6 +835,7 @@ for i, s := range splitted {
 	response := ""
     countStreams := 0
 
+	blockingHandled := false
     for i := 0; i < numStreams; i++ {
 
         streamKey := splitted[streamsIndex+1+i]
@@ -903,6 +904,8 @@ for i, s := range splitted {
         resp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
     }
     conn.Write([]byte(resp))
+	blockingHandled = true
+break
 
     } else {
         select {
@@ -923,12 +926,14 @@ for i, s := range splitted {
             conn.Write([]byte("*-1\r\n"))
         }
     }
-	continue
+	blockingHandled = true
+break
 }
 //but if there is no blocking so we just wiill continue to get the next stream
 continue
     }
 
+	
 	countStreams++
 
 
@@ -950,6 +955,10 @@ continue
 
         response += streamResp
     }
+
+	if blockingHandled {
+    continue  // skip countStreams == 0 check
+}
 
     if countStreams == 0 {
         conn.Write([]byte("*0\r\n"))
