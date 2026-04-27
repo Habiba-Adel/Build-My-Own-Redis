@@ -119,10 +119,14 @@ and the deserlization is the vice versa and here casue as server we will send so
 //this db will store inside it the streams too 
 db := make(map[string]ValueType)//here we define the shared resource
 waiters := make(map[string][]chan string)//here each listkey will storing on it channel for all clients that are waiting to be notified on it to can take an action specially the clients that are bocking to get item to delete it 
-streamWaiters := make(map[string][]chan struct {
+type StreamWaitResult struct {
     key   string
     entry StreamEntry
-}) //this is the waiters for the streams
+}
+
+streamWaiters := make(map[string][]chan StreamWaitResult)
+
+
 //now lets define the mutex that will protect this shared resource
 var mu sync.Mutex
 
@@ -710,11 +714,7 @@ mu.Unlock()
 		//here after appending the entry into to the stream i will just need to notify if there is any waiters in this stream key
 
 		if len(streamWaiters[streamKey]) > 0 {
-    type WaitResult struct {
-        key   string
-        entry StreamEntry
-    }
-    result := WaitResult{
+    result := StreamWaitResult{
         key:   streamKey,
         entry: newEntry,
     }
@@ -934,13 +934,7 @@ mu.Unlock()
         continue
     }
     
-    type WaitResult struct {
-        key   string
-        entry StreamEntry
-    }
-    
-    ch := make(chan WaitResult, 1)
-
+   ch := make(chan StreamWaitResult, 1)
     
     // Register this client as a waiter for ALL requested streams
     mu.Lock()
