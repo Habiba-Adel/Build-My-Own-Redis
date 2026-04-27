@@ -820,9 +820,11 @@ mu.Unlock()
 
 
 } else if (command == "XREAD") {
-    // Parse BLOCK parameter
+    // Parse the command
     isBlocking := false
     blockMs := 0
+    
+    // Find BLOCK parameter
     for i, s := range splitted {
         if strings.ToUpper(s) == "BLOCK" {
             isBlocking = true
@@ -850,6 +852,7 @@ mu.Unlock()
     total := len(splitted) - (streamsIndex + 1)
     numStreams := total / 2
     
+    // Collect stream keys and their starting IDs
     streamKeys := make([]string, numStreams)
     startIds := make([]string, numStreams)
     
@@ -858,57 +861,53 @@ mu.Unlock()
         startIds[i] = splitted[streamsIndex+1+numStreams+i]
     }
     
-    // Check for existing data (must be done under mutex)
-    mu.Lock()
-    var foundResults []struct {
+    // Check for immediate data
+    type StreamData struct {
         key     string
         entries []StreamEntry
     }
     
+    var results []StreamData
+    mu.Lock()
     for i := 0; i < numStreams; i++ {
         streamKey := streamKeys[i]
         startId := startIds[i]
-        
+
         parts := strings.Split(startId, "-")
         startMs, _ := strconv.Atoi(parts[0])
         startSeq := 0
         if len(parts) == 2 {
             startSeq, _ = strconv.Atoi(parts[1])
         }
-        
+
         value, exists := db[streamKey]
         if !exists || value.keyType != "stream" {
             continue
         }
-        
+
         var matching []StreamEntry
         for _, entry := range value.streamValue {
             entryParts := strings.Split(entry.ID, "-")
             entryMs, _ := strconv.Atoi(entryParts[0])
             entrySeq, _ := strconv.Atoi(entryParts[1])
-            
             if entryMs > startMs || (entryMs == startMs && entrySeq > startSeq) {
                 matching = append(matching, entry)
             }
         }
-        
         if len(matching) > 0 {
-            foundResults = append(foundResults, struct {
-                key     string
-                entries []StreamEntry
-            }{streamKey, matching})
+            results = append(results, StreamData{key: streamKey, entries: matching})
         }
     }
     mu.Unlock()
-    
-    // Return immediate data if found
-    if len(foundResults) > 0 {
-        resp := fmt.Sprintf("*%d\r\n", len(foundResults))
-        for _, fr := range foundResults {
+
+    if len(results) > 0 {
+        // Build and send immediate response (your existing code is mostly fine)
+        resp := fmt.Sprintf("*%d\r\n", len(results))
+        for _, rd := range results {
             resp += "*2\r\n"
-            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(fr.key), fr.key)
-            resp += fmt.Sprintf("*%d\r\n", len(fr.entries))
-            for _, entry := range fr.entries {
+            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(rd.key), rd.key)
+            resp += fmt.Sprintf("*%d\r\n", len(rd.entries))
+            for _, entry := range rd.entries {
                 resp += "*2\r\n"
                 resp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
                 resp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
@@ -920,78 +919,72 @@ mu.Unlock()
         conn.Write([]byte(resp))
         continue
     }
-    
-    // Not blocking - return empty
+
     if !isBlocking {
         conn.Write([]byte("*0\r\n"))
         continue
     }
-    
-    // BLOCKING MODE
+
+    // === BLOCKING MODE ===
     ch := make(chan StreamWaitResult, 1)
-    
-    // Register waiter for all streams
+
     mu.Lock()
     for i := 0; i < numStreams; i++ {
-        streamWaiters[streamKeys[i]] = append(streamWaiters[streamKeys[i]], ch)
+        streamKey := streamKeys[i]
+        if streamWaiters[streamKey] == nil {
+            streamWaiters[streamKey] = make([]chan StreamWaitResult, 0)
+        }
+        streamWaiters[streamKey] = append(streamWaiters[streamKey], ch)
     }
     mu.Unlock()
-    
-    // Helper function to clean up
-    cleanup := func() {
-        mu.Lock()
-        defer mu.Unlock()
-        for i := 0; i < numStreams; i++ {
-            key := streamKeys[i]
-            waiters := streamWaiters[key]
-            for j, c := range waiters {
-                if c == ch {
-                    streamWaiters[key] = append(waiters[:j], waiters[j+1:]...)
-                    break
-                }
-            }
-        }
-    }
-    
-    // Wait with timeout
+
+    var result StreamWaitResult
+    var timedOut bool
+
     if blockMs == 0 {
-        // Block forever
-        result := <-ch
-        cleanup()
-        
-        resp := "*1\r\n"
-        resp += "*2\r\n"
-        resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.key), result.key)
-        resp += "*1\r\n"
-        resp += "*2\r\n"
-        resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.entry.ID), result.entry.ID)
-        resp += fmt.Sprintf("*%d\r\n", len(result.entry.Fields))
-        for _, field := range result.entry.Fields {
-            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
-        }
-        conn.Write([]byte(resp))
+        result = <-ch
     } else {
-        // Block with timeout
         select {
-        case result := <-ch:
-            cleanup()
-            resp := "*1\r\n"
-            resp += "*2\r\n"
-            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.key), result.key)
-            resp += "*1\r\n"
-            resp += "*2\r\n"
-            resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.entry.ID), result.entry.ID)
-            resp += fmt.Sprintf("*%d\r\n", len(result.entry.Fields))
-            for _, field := range result.entry.Fields {
-                resp += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
-            }
-            conn.Write([]byte(resp))
-            
+        case result = <-ch:
+            timedOut = false
         case <-time.After(time.Duration(blockMs) * time.Millisecond):
-            cleanup()
-            conn.Write([]byte("*-1\r\n"))
+            timedOut = true
         }
     }
+
+    // Always clean up the channel from ALL streams it was registered on
+    mu.Lock()
+    for i := 0; i < numStreams; i++ {
+        streamKey := streamKeys[i]
+        chans := streamWaiters[streamKey]
+        for j := len(chans) - 1; j >= 0; j-- {  // reverse to safely remove
+            if chans[j] == ch {
+                streamWaiters[streamKey] = append(chans[:j], chans[j+1:]...)
+                break
+            }
+        }
+        if len(streamWaiters[streamKey]) == 0 {
+            delete(streamWaiters, streamKey)
+        }
+    }
+    mu.Unlock()
+
+    if timedOut {
+        conn.Write([]byte("*-1\r\n"))
+        return // important: do not send anything else
+    }
+
+    // Send the result (single stream, single entry in this stage)
+    resp := "*1\r\n*2\r\n"
+    resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.key), result.key)
+    resp += "*1\r\n*2\r\n"
+    resp += fmt.Sprintf("$%d\r\n%s\r\n", len(result.entry.ID), result.entry.ID)
+    resp += fmt.Sprintf("*%d\r\n", len(result.entry.Fields))
+    for _, field := range result.entry.Fields {
+        resp += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
+    }
+    conn.Write([]byte(resp))
+
 }
 
 
