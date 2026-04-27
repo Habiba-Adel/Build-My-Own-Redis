@@ -638,11 +638,15 @@ mu.Unlock()
 	//now we need to catch the last entry in the strwam list
 
 	var fields []string
-    for i := 8; i < len(splitted); i += 2 {
-    if i+1 < len(splitted) && splitted[i] != "" && splitted[i+1] != ""  {
-		//and then appending the key , value
-        fields = append(fields, splitted[i], splitted[i+1])
+    for i := 8; i < len(splitted)-1; i += 2 {  // i = field key index
+    fieldKey := splitted[i]
+    if i+1 < len(splitted) {
+        fieldValueIndex := i + 1 
+        if fieldValueIndex+1 < len(splitted) && fieldKey != "" && splitted[fieldValueIndex+1] != "" {
+            fields = append(fields, fieldKey, splitted[fieldValueIndex+1])  
+        }
     }
+}
 }
 	//prepare the new entry and making it
 	newEntry := StreamEntry{
