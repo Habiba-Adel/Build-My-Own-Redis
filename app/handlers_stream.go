@@ -156,6 +156,9 @@ func handleXRANGE(conn net.Conn, splitted []string) {
 	conn.Write([]byte(response))
 }
 
+
+
+
 func handleXREAD(conn net.Conn, splitted []string) {
 	// Parse BLOCK value (if present)
 	blockMs := -1
@@ -339,15 +342,16 @@ func handleXREAD(conn net.Conn, splitted []string) {
 		return
 	}
 
-	// Block and wait
+		// Block and wait
 	ch := make(chan struct{}, 1)
 	mu.Lock()
 	streamWaiters[streamKey] = append(streamWaiters[streamKey], ch)
 	mu.Unlock()
 
-	// Re‑check after registration
+	// Re‑check after registration (critical)
 	ok, resp = getBlockEntries()
 	if ok {
+		// Clean up the waiter we just added
 		mu.Lock()
 		waiters := streamWaiters[streamKey]
 		for i, w := range waiters {
@@ -361,26 +365,33 @@ func handleXREAD(conn net.Conn, splitted []string) {
 		return
 	}
 
-	timer := time.NewTimer(time.Duration(blockMs) * time.Millisecond)
-	defer timer.Stop()
-
-	select {
-	case <-ch:
-	case <-timer.C:
-		mu.Lock()
-		waiters := streamWaiters[streamKey]
-		for i, w := range waiters {
-			if w == ch {
-				streamWaiters[streamKey] = append(waiters[:i], waiters[i+1:]...)
-				break
+	// Now wait for notification or timeout
+	if blockMs == 0 {
+		// Wait forever
+		<-ch
+	} else {
+		timer := time.NewTimer(time.Duration(blockMs) * time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-ch:
+			// woken by XADD
+		case <-timer.C:
+			// timeout
+			mu.Lock()
+			waiters := streamWaiters[streamKey]
+			for i, w := range waiters {
+				if w == ch {
+					streamWaiters[streamKey] = append(waiters[:i], waiters[i+1:]...)
+					break
+				}
 			}
+			mu.Unlock()
+			conn.Write([]byte("*-1\r\n"))
+			return
 		}
-		mu.Unlock()
-		conn.Write([]byte("*-1\r\n"))
-		return
 	}
 
-	// Clean up and fetch final entries
+	// Remove waiter after being woken
 	mu.Lock()
 	waiters := streamWaiters[streamKey]
 	for i, w := range waiters {
@@ -391,9 +402,10 @@ func handleXREAD(conn net.Conn, splitted []string) {
 	}
 	mu.Unlock()
 
-	ok, resp = getBlockEntries()
-	if ok {
-		conn.Write([]byte(resp))
+	// Fetch new entries and respond
+	hasEntries, response := getBlockEntries()
+	if hasEntries {
+		conn.Write([]byte(response))
 	} else {
 		conn.Write([]byte("*-1\r\n"))
 	}
