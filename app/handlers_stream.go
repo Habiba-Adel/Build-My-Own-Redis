@@ -156,11 +156,9 @@ func handleXRANGE(conn net.Conn, splitted []string) {
 func handleXREAD(conn net.Conn, splitted []string) {
 	// Parse BLOCK if present
 	blockMs := -1
-	blockIdx := -1
 	for i := 0; i < len(splitted); i++ {
 		if strings.ToUpper(splitted[i]) == "BLOCK" {
 			blockMs, _ = strconv.Atoi(splitted[i+1])
-			blockIdx = i
 			break
 		}
 	}
