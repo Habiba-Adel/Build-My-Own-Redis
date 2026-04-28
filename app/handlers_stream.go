@@ -156,15 +156,12 @@ func handleXRANGE(conn net.Conn, splitted []string) {
 	conn.Write([]byte(response))
 }
 
-
 func handleXREAD(conn net.Conn, splitted []string) {
 	// Parse BLOCK value (if present)
 	blockMs := -1
-	blockIdx := -1
 	for i := 2; i < len(splitted); i++ {
 		if strings.EqualFold(splitted[i], "BLOCK") && i+2 < len(splitted) {
 			blockMs, _ = strconv.Atoi(splitted[i+2])
-			blockIdx = i
 			break
 		}
 	}
@@ -277,7 +274,7 @@ func handleXREAD(conn net.Conn, splitted []string) {
 		return
 	}
 
-	// ---- BLOCKING CASE (only single stream supported, as required by earlier tests) ----
+	// ---- BLOCKING CASE (only single stream supported) ----
 	if numStreams != 1 {
 		conn.Write([]byte("-ERR blocking XREAD with multiple streams not implemented\r\n"))
 		return
@@ -344,11 +341,6 @@ func handleXREAD(conn net.Conn, splitted []string) {
 	hasEntries, response := getNewEntries()
 	if hasEntries {
 		conn.Write([]byte(response))
-		return
-	}
-
-	if blockMs == -1 {
-		conn.Write([]byte("*-1\r\n"))
 		return
 	}
 
