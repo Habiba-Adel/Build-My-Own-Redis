@@ -154,11 +154,13 @@ func handleXRANGE(conn net.Conn, splitted []string) {
 }
 
 func handleXREAD(conn net.Conn, splitted []string) {
-	// Parse BLOCK if present
+	// Parse BLOCK value
 	blockMs := -1
 	for i := 0; i < len(splitted); i++ {
 		if strings.ToUpper(splitted[i]) == "BLOCK" {
-			blockMs, _ = strconv.Atoi(splitted[i+1])
+			if i+1 < len(splitted) {
+				blockMs, _ = strconv.Atoi(splitted[i+1])
+			}
 			break
 		}
 	}
@@ -177,106 +179,90 @@ func handleXREAD(conn net.Conn, splitted []string) {
 		return
 	}
 	
-	// Calculate number of streams
-	total := len(splitted) - (streamsIndex + 1)
-	numStreams := total / 2
-	
-	// Extract stream keys and start IDs
-	streamKeys := make([]string, numStreams)
-	startIDs := make([]string, numStreams)
-	
-	for i := 0; i < numStreams; i++ {
-		streamKeys[i] = splitted[streamsIndex+1+i]
-		startIDs[i] = splitted[streamsIndex+1+numStreams+i]
-	}
-	
-	// Function to read data from streams
-	readStreams := func() (int, string) {
-		response := ""
-		countStreams := 0
-		
-		for i, streamKey := range streamKeys {
-			// Parse start ID
-			startId := startIDs[i]
-			var startMs, startSeq int
-			
-			// Handle $ (special for blocking reads - means last ID)
-			if startId == "$" {
-				mu.Lock()
-				value, exists := db[streamKey]
-				mu.Unlock()
-				if exists && value.keyType == "stream" && len(value.streamValue) > 0 {
-					lastEntry := value.streamValue[len(value.streamValue)-1]
-					parts := strings.Split(lastEntry.ID, "-")
-					startMs, _ = strconv.Atoi(parts[0])
-					startSeq, _ = strconv.Atoi(parts[1])
-				} else {
-					startMs = 0
-					startSeq = 0
-				}
-			} else {
-				parts := strings.Split(startId, "-")
-				startMs, _ = strconv.Atoi(parts[0])
-				startSeq = 0
-				if len(parts) == 2 {
-					startSeq, _ = strconv.Atoi(parts[1])
-				}
-			}
-			
-			mu.Lock()
-			value, exists := db[streamKey]
-			mu.Unlock()
-			
-			if !exists || value.keyType != "stream" {
-				continue
-			}
-			
-			var matching []StreamEntry
-			for _, entry := range value.streamValue {
-				entryParts := strings.Split(entry.ID, "-")
-				entryMs, _ := strconv.Atoi(entryParts[0])
-				entrySeq, _ := strconv.Atoi(entryParts[1])
-				
-				// Strictly greater than start ID
-				if entryMs > startMs || (entryMs == startMs && entrySeq > startSeq) {
-					matching = append(matching, entry)
-				}
-			}
-			
-			if len(matching) == 0 {
-				continue
-			}
-			
-			countStreams++
-			streamResp := "*2\r\n"
-			streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(streamKey), streamKey)
-			streamResp += fmt.Sprintf("*%d\r\n", len(matching))
-			
-			for _, entry := range matching {
-				streamResp += "*2\r\n"
-				streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
-				streamResp += fmt.Sprintf("*%d\r\n", len(entry.Fields))
-				for _, f := range entry.Fields {
-					streamResp += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
-				}
-			}
-			response += streamResp
-		}
-		
-		return countStreams, response
-	}
-	
-	// First try to read immediately
-	countStreams, response := readStreams()
-	
-	if countStreams > 0 {
-		// Has data, return immediately
-		finalResp := fmt.Sprintf("*%d\r\n%s", countStreams, response)
-		conn.Write([]byte(finalResp))
+	// Get stream key and start ID
+	if streamsIndex+2 >= len(splitted) {
+		conn.Write([]byte("-ERR wrong number of arguments\r\n"))
 		return
 	}
 	
-	// No data and no blocking
+	streamKey := splitted[streamsIndex+1]
+	startID := splitted[streamsIndex+2]
+	
+	// Parse start ID
+	var startMs, startSeq int
+	if startID == "$" {
+		// $ means get the last ID in the stream
+		mu.Lock()
+		value, exists := db[streamKey]
+		mu.Unlock()
+		if exists && value.keyType == "stream" && len(value.streamValue) > 0 {
+			lastEntry := value.streamValue[len(value.streamValue)-1]
+			parts := strings.Split(lastEntry.ID, "-")
+			startMs, _ = strconv.Atoi(parts[0])
+			startSeq, _ = strconv.Atoi(parts[1])
+		} else {
+			startMs = 0
+			startSeq = 0
+		}
+	} else {
+		parts := strings.Split(startID, "-")
+		startMs, _ = strconv.Atoi(parts[0])
+		startSeq = 0
+		if len(parts) == 2 {
+			startSeq, _ = strconv.Atoi(parts[1])
+		}
+	}
+	
+	// Helper function to check for new entries
+	getNewEntries := func() (bool, string) {
+		mu.Lock()
+		value, exists := db[streamKey]
+		mu.Unlock()
+		
+		if !exists || value.keyType != "stream" {
+			return false, ""
+		}
+		
+		var matching []StreamEntry
+		for _, entry := range value.streamValue {
+			parts := strings.Split(entry.ID, "-")
+			entryMs, _ := strconv.Atoi(parts[0])
+			entrySeq, _ := strconv.Atoi(parts[1])
+			
+			// Strictly greater than start ID
+			if entryMs > startMs || (entryMs == startMs && entrySeq > startSeq) {
+				matching = append(matching, entry)
+			}
+		}
+		
+		if len(matching) == 0 {
+			return false, ""
+		}
+		
+		// Build response
+		response := fmt.Sprintf("*1\r\n*2\r\n$%d\r\n%s\r\n*%d\r\n", 
+			len(streamKey), streamKey, len(matching))
+		
+		for _, entry := range matching {
+			response += "*2\r\n"
+			response += fmt.Sprintf("$%d\r\n%s\r\n", len(entry.ID), entry.ID)
+			response += fmt.Sprintf("*%d\r\n", len(entry.Fields))
+			for _, f := range entry.Fields {
+				response += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
+			}
+		}
+		
+		return true, response
+	}
+	
+	// Check for existing entries first
+	hasEntries, response := getNewEntries()
+	if hasEntries {
+		conn.Write([]byte(response))
+		return
+	}
+	
+	// If no BLOCK parameter, return null
 	if blockMs == -1 {
 		conn.Write([]byte("*-1\r\n"))
 		return
@@ -285,74 +271,70 @@ func handleXREAD(conn net.Conn, splitted []string) {
 	// BLOCKING MODE
 	ch := make(chan struct{}, 1)
 	
-	// Register waiter for all streams
+	// Register waiter
 	mu.Lock()
-	for _, key := range streamKeys {
-		streamWaiters[key] = append(streamWaiters[key], ch)
-	}
+	streamWaiters[streamKey] = append(streamWaiters[streamKey], ch)
 	mu.Unlock()
 	
-	// Re-check after registering (race condition prevention)
-	countStreams, response = readStreams()
-	if countStreams > 0 {
+	// Re-check after registering (in case data arrived between check and registration)
+	hasEntries, response = getNewEntries()
+	if hasEntries {
 		// Clean up waiter
 		mu.Lock()
-		for _, key := range streamKeys {
-			chans := streamWaiters[key]
-			for j, c := range chans {
-				if c == ch {
-					streamWaiters[key] = append(chans[:j], chans[j+1:]...)
-					break
-				}
+		waiters := streamWaiters[streamKey]
+		for i, waiter := range waiters {
+			if waiter == ch {
+				streamWaiters[streamKey] = append(waiters[:i], waiters[i+1:]...)
+				break
 			}
 		}
 		mu.Unlock()
-		
-		finalResp := fmt.Sprintf("*%d\r\n%s", countStreams, response)
-		conn.Write([]byte(finalResp))
+		conn.Write([]byte(response))
 		return
 	}
 	
 	// Wait for data or timeout
-	timedOut := false
-	
-	if blockMs == 0 {
-		// Wait forever
-		<-ch
-	} else {
-		select {
-		case <-ch:
-			// Got data
-		case <-time.After(time.Duration(blockMs) * time.Millisecond):
-			timedOut = true
-		}
+	var timeout <-chan time.Time
+	if blockMs > 0 {
+		timeout = time.After(time.Duration(blockMs) * time.Millisecond)
 	}
 	
-	// Remove waiter
-	mu.Lock()
-	for _, key := range streamKeys {
-		chans := streamWaiters[key]
-		for j, c := range chans {
-			if c == ch {
-				streamWaiters[key] = append(chans[:j], chans[j+1:]...)
+	select {
+	case <-ch:
+		// Got notified of new data
+	case <-timeout:
+		// Timeout occurred
+		// Clean up waiter
+		mu.Lock()
+		waiters := streamWaiters[streamKey]
+		for i, waiter := range waiters {
+			if waiter == ch {
+				streamWaiters[streamKey] = append(waiters[:i], waiters[i+1:]...)
 				break
 			}
 		}
-	}
-	mu.Unlock()
-	
-	// Handle timeout
-	if timedOut {
+		mu.Unlock()
 		conn.Write([]byte("*-1\r\n"))
 		return
 	}
 	
-	// Read after being unblocked
-	countStreams, response = readStreams()
-	if countStreams == 0 {
-		conn.Write([]byte("*-1\r\n"))
+	// We were unblocked, now get the data
+	// Remove waiter first
+	mu.Lock()
+	waiters := streamWaiters[streamKey]
+	for i, waiter := range waiters {
+		if waiter == ch {
+			streamWaiters[streamKey] = append(waiters[:i], waiters[i+1:]...)
+			break
+		}
+	}
+	mu.Unlock()
+	
+	// Get the new entries
+	hasEntries, response = getNewEntries()
+	if hasEntries {
+		conn.Write([]byte(response))
 	} else {
-		finalResp := fmt.Sprintf("*%d\r\n%s", countStreams, response)
-		conn.Write([]byte(finalResp))
+		conn.Write([]byte("*-1\r\n"))
 	}
 }
