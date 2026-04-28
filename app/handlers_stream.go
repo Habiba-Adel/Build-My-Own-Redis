@@ -182,21 +182,18 @@ func handleXREAD(conn net.Conn, splitted []string) {
 		return
 	}
 
-	// Extract all actual argument values after STREAMS (skip length prefixes and empty lines)
-	var args []string
-	for i := streamsIdx + 2; i < len(splitted); i += 2 {
-		val := splitted[i]
-		if val != "" && !strings.HasPrefix(val, "$") && !strings.HasPrefix(val, "*") {
-			args = append(args, val)
-		}
-	}
-	if len(args)%2 != 0 {
-		conn.Write([]byte("-ERR wrong number of arguments\r\n"))
-		return
-	}
-	numStreams := len(args) / 2
-	streamKeys := args[:numStreams]
-	startIDs := args[numStreams:]
+	// Extract all actual argument values after STREAMS (skip the length prefixes)
+var args []string
+for i := streamsIdx + 2; i < len(splitted); i += 2 {
+    args = append(args, splitted[i])
+}
+if len(args)%2 != 0 {
+    conn.Write([]byte("-ERR wrong number of arguments\r\n"))
+    return
+}
+numStreams := len(args) / 2
+streamKeys := args[:numStreams]
+startIDs := args[numStreams:]
 
 	// Helper: get new entries for a single stream (strictly greater than startID)
 	getEntries := func(key, startID string) (bool, string) {
