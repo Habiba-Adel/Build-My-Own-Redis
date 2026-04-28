@@ -180,12 +180,6 @@ func handleXREAD(conn net.Conn, splitted []string) {
 	}
 	
 	// Calculate number of streams
-	// If BLOCK is present, it adds extra arguments
-	offset := 0
-	if blockIdx != -1 {
-		offset = 2 // BLOCK and its value
-	}
-	
 	total := len(splitted) - (streamsIndex + 1)
 	numStreams := total / 2
 	
@@ -208,11 +202,20 @@ func handleXREAD(conn net.Conn, splitted []string) {
 			startId := startIDs[i]
 			var startMs, startSeq int
 			
+			// Handle $ (special for blocking reads - means last ID)
 			if startId == "$" {
-				// Special case for blocking with $ - means last ID
-				// For now, treat as 0-0
-				startMs = 0
-				startSeq = 0
+				mu.Lock()
+				value, exists := db[streamKey]
+				mu.Unlock()
+				if exists && value.keyType == "stream" && len(value.streamValue) > 0 {
+					lastEntry := value.streamValue[len(value.streamValue)-1]
+					parts := strings.Split(lastEntry.ID, "-")
+					startMs, _ = strconv.Atoi(parts[0])
+					startSeq, _ = strconv.Atoi(parts[1])
+				} else {
+					startMs = 0
+					startSeq = 0
+				}
 			} else {
 				parts := strings.Split(startId, "-")
 				startMs, _ = strconv.Atoi(parts[0])
