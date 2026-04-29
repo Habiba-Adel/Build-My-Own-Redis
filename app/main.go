@@ -33,7 +33,7 @@ func main() {
 	if replicaOf != "" {//just double check
 	serverConfig.role = "slave"
     serverConfig.replicaOf = replicaOf
-    startReplicaHandshake(replicaOf)
+    startReplicaHandshake(replicaOf, port)
     } else {
 	serverConfig.role = "master"
     }
