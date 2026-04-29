@@ -147,7 +147,7 @@ func handleINFO(splitted []string) string {
 		if section == "replication" {
 			info := "role:" + serverConfig.role + "\r\n"
 			//we need to send the pattern too after sending the data \r\n
-			return fmt.Sprintf("$%d\r\n%s", len(info), info)
+			return fmt.Sprintf("$%d\r\n%s\r\n", len(info), info)
 		}
 	}
 
