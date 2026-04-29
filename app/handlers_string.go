@@ -146,7 +146,7 @@ func handleINFO(splitted []string) string {
 
 		if section == "replication" {
 			body := "role:master\r\n"
-			return fmt.Sprintf("$%d\r\n%s", len(body), body)
+			return fmt.Sprintf("$%d\r\n%s\r\n", len(body), body)
 		}
 	}
 
