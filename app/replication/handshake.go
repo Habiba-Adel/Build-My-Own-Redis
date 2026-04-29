@@ -2,7 +2,7 @@ package main
 
 
 
-func startReplicaHandshake() {
+func startReplicaHandshake(replicaOf string) {
 	//casue the one who will start must be slave not master 
     if serverConfig.role != "slave" {
         return
