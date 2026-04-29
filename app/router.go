@@ -14,7 +14,8 @@ func routeCommand(conn net.Conn, command string, splitted []string) {
     if state.inTransaction &&
        command != "MULTI" &&
        command != "EXEC" &&
-       command != "DISCARD" {
+       command != "DISCARD"&&
+	   command != "WATCH"  {
 
 		//now we just need to store it insdie the queue of the client and just go away 
         queueCommand(state, command, splitted)
