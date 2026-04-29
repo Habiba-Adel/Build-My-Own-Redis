@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"net"
 )
 
 // For XRANGE: parse start and end IDs
