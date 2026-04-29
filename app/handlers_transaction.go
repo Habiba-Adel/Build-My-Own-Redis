@@ -20,3 +20,15 @@ func handleMULTI(conn net.Conn, splitted []string) {
 	
 	conn.Write([]byte("+OK\r\n"))
 }
+
+
+
+func handleEXEC(conn net.Conn, splitted []string) {
+	state := getClientState(conn)
+
+	if !state.inTransaction {
+		conn.Write([]byte("-ERR EXEC without MULTI\r\n"))
+		return
+	}
+
+}
