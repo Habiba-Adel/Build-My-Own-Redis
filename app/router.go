@@ -22,45 +22,61 @@ func routeCommand(conn net.Conn, command string, splitted []string) {
     }
 
 
-	//and then here we will put the switch case for all commands to route them from here directly 
-	switch command {
-		case "PING":
-			handlePING(conn, splitted)
-		case "ECHO":
-			handleECHO(conn, splitted)
-		case "SET":
-			handleSET(conn, splitted)
-		case "GET":
-			handleGET(conn, splitted)
-		case "RPUSH":
-			handleRPUSH(conn, splitted)
-		case "LPUSH":
-			handleLPUSH(conn, splitted)
-		case "LRANGE":
-			handleLRANGE(conn, splitted)
-		case "LLEN":
-			handleLLEN(conn, splitted)
-		case "LPOP":
-			handleLPOP(conn, splitted)
-		case "BLPOP":
-			handleBLPOP(conn, splitted)
-		case "TYPE":
-			handleTYPE(conn, splitted)
-		case "XADD":
-			handleXADD(conn, splitted)
-		case "XRANGE":
-			handleXRANGE(conn, splitted)
-		case "XREAD":
-			handleXREAD(conn, splitted)
-		case "INCR":
-			handleINCR(conn, splitted)
-		case "MULTI":
-			handleMULTI(conn, splitted)
-		case "EXEC":
-			handleEXEC(conn, splitted)
-		default:
-			conn.Write([]byte(fmt.Sprintf("-ERR unknown command '%s'\r\n", command)))
-		}
-
+	//and then getting this command to execute it based on switch case 
+	resp := executeCommand(conn, command, splitted)
+	if resp != "" {
+		conn.Write([]byte(resp))
+	}
    
+}
+
+
+
+
+
+
+
+
+func executeCommand(conn net.Conn, command string, splitted []string) string {
+	switch command {
+	case "PING":
+		return handlePING(splitted)
+	case "ECHO":
+		return handleECHO(splitted)
+	case "SET":
+		return handleSET(splitted)
+	case "GET":
+		return handleGET(splitted)
+	case "RPUSH":
+		return handleRPUSH(splitted)
+	case "LPUSH":
+		return handleLPUSH(splitted)
+	case "LRANGE":
+		return handleLRANGE(splitted)
+	case "LLEN":
+		return handleLLEN(splitted)
+	case "LPOP":
+		return handleLPOP(splitted)
+	case "BLPOP":
+		handleBLPOP(conn, splitted)
+		return ""
+	case "TYPE":
+		return handleTYPE(splitted)
+	case "XADD":
+		return handleXADD(splitted)
+	case "XRANGE":
+		return handleXRANGE(splitted)
+	case "XREAD":
+		handleXREAD(conn, splitted)
+		return ""
+	case "INCR":
+		return handleINCR(splitted)
+	case "MULTI":
+		return handleMULTI(conn)
+	case "EXEC":
+		handleEXEC(conn, splitted)
+		return ""
+	default:
+		return fmt.Sprintf("-ERR unknown command '%s'\r\n", command)
+	}
 }

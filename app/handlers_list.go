@@ -2,14 +2,20 @@ package main
 
 import (
 	"fmt"
-	"net"
 	"strconv"
 	"time"
+	"net"
 )
 
-func handleRPUSH(conn net.Conn, splitted []string) {
+
+
+
+
+func handleRPUSH(splitted []string) string  {
 	listKey := splitted[4]
+
 	mu.Lock()
+	
 	value, exists := db[listKey]
 	
 	if !exists {
@@ -27,11 +33,11 @@ func handleRPUSH(conn net.Conn, splitted []string) {
 		}
 		mu.Unlock()
 		itemsInCommand := (len(splitted) - 6) / 2
-		conn.Write([]byte(fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)))
+		return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
 	} else {
 		if value.keyType != "list" {
 			mu.Unlock()
-			conn.Write([]byte("-ERR wrong type of value\r\n"))
+			return "-ERR wrong type of value\r\n"
 		} else {
 			currentSize := len(db[listKey].listValue)
 			for i := 6; i < len(splitted); i += 2 {
@@ -46,12 +52,18 @@ func handleRPUSH(conn net.Conn, splitted []string) {
 			}
 			mu.Unlock()
 			itemsInCommand := (len(splitted) - 6) / 2
-			conn.Write([]byte(fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)))
+			return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
 		}
 	}
 }
 
-func handleLPUSH(conn net.Conn, splitted []string) {
+
+
+
+
+
+
+func handleLPUSH(splitted []string) string  {
 	listKey := splitted[4]
 	mu.Lock()
 	value, exists := db[listKey]
@@ -71,11 +83,11 @@ func handleLPUSH(conn net.Conn, splitted []string) {
 		}
 		mu.Unlock()
 		itemsInCommand := (len(splitted) - 6) / 2
-		conn.Write([]byte(fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)))
+		return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
 	} else {
 		if value.keyType != "list" {
 			mu.Unlock()
-			conn.Write([]byte("-ERR wrong type of value\r\n"))
+			return "-ERR wrong type of value\r\n"
 		} else {
 			currentSize := len(db[listKey].listValue)
 			for i := 6; i < len(splitted); i += 2 {
@@ -90,15 +102,21 @@ func handleLPUSH(conn net.Conn, splitted []string) {
 			}
 			mu.Unlock()
 			itemsInCommand := (len(splitted) - 6) / 2
-			conn.Write([]byte(fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)))
+			return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
 		}
 	}
 }
 
-func handleLRANGE(conn net.Conn, splitted []string) {
+
+
+
+
+
+
+
+func handleLRANGE(splitted []string) string {
 	if len(splitted) < 9 {
-		conn.Write([]byte("*0\r\n"))
-		return
+		return "*0\r\n"
 	}
 	
 	listKey := splitted[4]
@@ -107,13 +125,12 @@ func handleLRANGE(conn net.Conn, splitted []string) {
 	
 	startIndex, err := strconv.Atoi(startIndexStr)
 	if err != nil {
-		conn.Write([]byte("*0\r\n"))
-		return
+		return "*0\r\n"
 	}
+
 	endIndex, err := strconv.Atoi(endIndexStr)
 	if err != nil {
-		conn.Write([]byte("*0\r\n"))
-		return
+		return "*0\r\n"
 	}
 	
 	mu.Lock()
@@ -121,13 +138,11 @@ func handleLRANGE(conn net.Conn, splitted []string) {
 	mu.Unlock()
 	
 	if !exists {
-		conn.Write([]byte("*0\r\n"))
-		return
+		return "*0\r\n"
 	}
 	
 	if value.keyType != "list" {
-		conn.Write([]byte("-ERR wrong type of value\r\n"))
-		return
+		return "-ERR wrong type of value\r\n"
 	}
 	
 	listLen := len(value.listValue)
@@ -144,8 +159,7 @@ func handleLRANGE(conn net.Conn, splitted []string) {
 		endIndex = listLen - 1
 	}
 	if startIndex < 0 || endIndex < 0 || startIndex >= listLen || startIndex > endIndex {
-		conn.Write([]byte("*0\r\n"))
-		return
+		return "*0\r\n"
 	}
 	
 	var result []string
@@ -157,45 +171,61 @@ func handleLRANGE(conn net.Conn, splitted []string) {
 	for _, item := range result {
 		response += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)
 	}
-	conn.Write([]byte(response))
+	return response
 }
 
-func handleLLEN(conn net.Conn, splitted []string) {
+
+
+
+
+
+
+
+
+
+
+func handleLLEN(splitted []string) string {
 	listKey := splitted[4]
 	mu.Lock()
 	value, exists := db[listKey]
 	mu.Unlock()
 	
 	if !exists {
-		conn.Write([]byte(":0\r\n"))
+		return ":0\r\n"
 	} else if value.keyType != "list" {
-		conn.Write([]byte("-ERR wrong type of value\r\n"))
+		return "-ERR wrong type of value\r\n"
 	} else {
-		conn.Write([]byte(fmt.Sprintf(":%d\r\n", len(value.listValue))))
+		return fmt.Sprintf(":%d\r\n", len(value.listValue))
 	}
 }
 
-func handleLPOP(conn net.Conn, splitted []string) {
+
+
+
+
+
+
+
+
+
+func handleLPOP( splitted []string) string {
 	listKey := splitted[4]
 	mu.Lock()
 	value, exists := db[listKey]
 	
 	if !exists {
 		mu.Unlock()
-		conn.Write([]byte("$-1\r\n"))
-		return
+		return "$-1\r\n"
 	}
 	
 	if value.keyType != "list" {
 		mu.Unlock()
-		conn.Write([]byte("-ERR wrong type of value\r\n"))
-		return
+		return "-ERR wrong type of value\r\n"
 	}
 	
 	if len(value.listValue) == 0 {
 		mu.Unlock()
-		conn.Write([]byte("$-1\r\n"))
-		return
+		return "$-1\r\n"
 	}
 	
 	count := 1
@@ -204,8 +234,7 @@ func handleLPOP(conn net.Conn, splitted []string) {
 		countInt, err := strconv.Atoi(countStr)
 		if err != nil {
 			mu.Unlock()
-			conn.Write([]byte("$-1\r\n"))
-			return
+			return "$-1\r\n"
 		}
 		count = countInt
 	}
@@ -223,38 +252,47 @@ func handleLPOP(conn net.Conn, splitted []string) {
 	mu.Unlock()
 	
 	if count == 1 {
-		conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(removedItems[0]), removedItems[0])))
+		return fmt.Sprintf("$%d\r\n%s\r\n", len(removedItems[0]), removedItems[0])
 	} else {
 		response := fmt.Sprintf("*%d\r\n", len(removedItems))
 		for _, item := range removedItems {
 			response += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)
 		}
-		conn.Write([]byte(response))
+		return response
 	}
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+//here we just needing to know if there is blocking will happened or no 
 func handleBLPOP(conn net.Conn, splitted []string) {
 	listKey := splitted[4]
 	timeoutSeconds := 0.0
-	
-	if len(splitted) > 6 {
-		timeoutStr := splitted[6]
-		timeoutFloat, err := strconv.ParseFloat(timeoutStr, 64)
+	if len(splitted) > 6 && splitted[6] != "" {
+		timeoutFloat, err := strconv.ParseFloat(splitted[6], 64)
 		if err != nil {
 			conn.Write([]byte("*-1\r\n"))
 			return
 		}
 		timeoutSeconds = timeoutFloat
 	}
-	
 	mu.Lock()
 	value, exists := db[listKey]
-	
 	if !exists || len(value.listValue) == 0 {
 		ch := make(chan string)
 		waiters[listKey] = append(waiters[listKey], ch)
 		mu.Unlock()
-		
 		if timeoutSeconds == 0 {
 			removedItem := <-ch
 			conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n", len(listKey), listKey, len(removedItem), removedItem)))
@@ -281,13 +319,10 @@ func handleBLPOP(conn net.Conn, splitted []string) {
 			conn.Write([]byte("-ERR wrong type of value\r\n"))
 			return
 		}
-		if len(value.listValue) > 0 {
-			removedItem := value.listValue[0]
-			value.listValue = value.listValue[1:]
-			db[listKey] = value
-			mu.Unlock()
-			conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n", len(listKey), listKey, len(removedItem), removedItem)))
-			return
-		}
+		removedItem := value.listValue[0]
+		value.listValue = value.listValue[1:]
+		db[listKey] = value
+		mu.Unlock()
+		conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n", len(listKey), listKey, len(removedItem), removedItem)))
 	}
 }

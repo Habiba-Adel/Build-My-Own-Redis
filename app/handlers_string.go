@@ -2,22 +2,27 @@ package main
 
 import (
 	"fmt"
-	"net"
 	"strconv"
 	"strings"
 	"time"
 )
 
-func handlePING(conn net.Conn, splitted []string) {
-	conn.Write([]byte("+PONG\r\n"))
+func handlePING(splitted []string) string {
+	return "+PONG\r\n"
 }
 
-func handleECHO(conn net.Conn, splitted []string) {
+
+
+
+func handleECHO( splitted []string) string {
 	echoMessage := splitted[4]
-	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(echoMessage), echoMessage)))
+	return fmt.Sprintf("$%d\r\n%s\r\n", len(echoMessage), echoMessage)
 }
 
-func handleSET(conn net.Conn, splitted []string) {
+
+
+
+func handleSET(splitted []string) string {
 	mu.Lock()
 	defer mu.Unlock()
 	
@@ -35,39 +40,46 @@ func handleSET(conn net.Conn, splitted []string) {
 	} else {
 		db[key] = ValueType{keyType: "string", valueexpire: ValueWithExpire{value: value, expireTime: time.Time{}}}
 	}
-	conn.Write([]byte("+OK\r\n"))
+	return "+OK\r\n"
 }
 
-func handleGET(conn net.Conn, splitted []string) {
+
+
+func handleGET( splitted []string) string {
 	mu.Lock()
-	key := splitted[4]
 	value, exists := db[key]
 	mu.Unlock()
+
+	key := splitted[4]
 	
 	if !exists || (!value.valueexpire.expireTime.IsZero() && time.Now().After(value.valueexpire.expireTime)) {
-		conn.Write([]byte("$-1\r\n"))
-	} else {
-		conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(value.valueexpire.value), value.valueexpire.value)))
-	}
+		return "$-1\r\n"
+	} 
+	
+	return fmt.Sprintf("$%d\r\n%s\r\n",len(value.valueexpire.value),value.valueexpire.value)
 }
 
-func handleTYPE(conn net.Conn, splitted []string) {
+
+
+
+func handleTYPE( splitted []string) string {
 	keyName := splitted[4]
 	value, existed := db[keyName]
 	if !existed {
-		conn.Write([]byte("+none\r\n"))
-	} else {
-		conn.Write([]byte(fmt.Sprintf("+%s\r\n", value.keyType)))
-	}
+		return "+none\r\n"
+	} 
+	
+	return fmt.Sprintf("+%s\r\n", value.keyType)
 }
 
 
-func handleINCR(conn net.Conn, splitted []string) {
+
+
+func handleINCR( splitted []string) string {
 
 	//first thing just check 
 	if len(splitted) < 5 {
-		conn.Write([]byte("-ERR wrong number of arguments for 'incr' command\r\n"))
-		return
+		return "-ERR wrong number of arguments for 'incr' command\r\n"
 	}
 
 
@@ -85,8 +97,7 @@ func handleINCR(conn net.Conn, splitted []string) {
 	} else {
 		// check type cause if it is streams or list just bye bye
 		if val.keyType != "string" {
-			conn.Write([]byte("-ERR WRONGTYPE Operation against a key holding the wrong kind of value\r\n"))
-			return
+			return "-ERR WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
 		}
 		// Check expiration
 		if !val.valueexpire.expireTime.IsZero() && time.Now().After(val.valueexpire.expireTime) {
@@ -97,8 +108,7 @@ func handleINCR(conn net.Conn, splitted []string) {
 			var err error
 			current, err = strconv.Atoi(val.valueexpire.value)
 			if err != nil {
-				conn.Write([]byte("-ERR value is not an integer or out of range\r\n"))
-				return
+				return "-ERR value is not an integer or out of range\r\n"
 			}
 		}
 	}
@@ -115,5 +125,5 @@ func handleINCR(conn net.Conn, splitted []string) {
 	}
 
 	// and here we return the updated current value
-	conn.Write([]byte(fmt.Sprintf(":%d\r\n", current)))
+	return fmt.Sprintf(":%d\r\n", current)
 }

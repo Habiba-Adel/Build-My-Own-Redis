@@ -4,6 +4,7 @@ package main
 
 import (
 	"net"
+	"fmt"
 )
 
 
@@ -15,9 +16,8 @@ func handleMULTI(conn net.Conn, splitted []string) {
 		conn.Write([]byte("-ERR MULTI calls can not be nested\r\n"))
 		return
 	}
+
 	state.inTransaction = true
-	
-	
 	conn.Write([]byte("+OK\r\n"))
 }
 
@@ -31,13 +31,32 @@ func handleEXEC(conn net.Conn, splitted []string) {
 		return
 	}
 
+	// exit transaction mode
+	state.inTransaction = false
+
 
 	//now if the client is already in the transaction mode we need to handle the empty transactions
 	if len(state.queuedCommands) == 0 {
-		//and we will return the client into the normal mode again cause it execute left out
-		state.inTransaction = false
 		conn.Write([]byte("*0\r\n"))
 		return
 	}
+
+
+	//otherwise we will execute all queued commands and collect responses to write it in the connection
+	responses := []string{}
+	for _, cmd := range state.queuedCommands {
+		resp := executeCommand(conn, cmd.command, cmd.splitted)
+		responses = append(responses, resp)
+	}
+
+	// clear the queue
+	state.queuedCommands = nil
+
+	// build and send the RESP array
+	result := fmt.Sprintf("*%d\r\n", len(responses))
+	for _, r := range responses {
+		result += r
+	}
+	conn.Write([]byte(result))
 
 }

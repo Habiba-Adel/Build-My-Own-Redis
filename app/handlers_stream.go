@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func handleXADD(conn net.Conn, splitted []string) {
+func handleXADD(splitted []string) string {
 	streamKey := splitted[4]
 	entryId := splitted[6]
 	
@@ -17,11 +17,9 @@ func handleXADD(conn net.Conn, splitted []string) {
 	
 	if !valid {
 		if errorType == "0-0" {
-			conn.Write([]byte("-ERR The ID specified in XADD must be greater than 0-0\r\n"))
-		} else {
-			conn.Write([]byte("-ERR invalid stream ID\r\n"))
+			return "-ERR The ID specified in XADD must be greater than 0-0\r\n"
 		}
-		return
+		return "-ERR invalid stream ID\r\n"
 	}
 	
 	// Collect fields (your exact logic)
@@ -53,8 +51,7 @@ func handleXADD(conn net.Conn, splitted []string) {
 		}
 	} else {
 		if value.keyType != "stream" {
-			conn.Write([]byte("-ERR wrong type of value\r\n"))
-			return
+			return "-ERR wrong type of value\r\n"
 		}
 		
 		// Check if ID is greater than last entry
@@ -69,8 +66,7 @@ func handleXADD(conn net.Conn, splitted []string) {
 			newSeq, _ := strconv.Atoi(newParts[1])
 			
 			if newMs < lastMs || (newMs == lastMs && newSeq <= lastSeq) {
-				conn.Write([]byte("-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n"))
-				return
+				return "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n"
 			}
 		}
 		
@@ -88,13 +84,13 @@ func handleXADD(conn net.Conn, splitted []string) {
 		}
 	}
 	
-	conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(newID), newID)))
+	return fmt.Sprintf("$%d\r\n%s\r\n", len(newID), newID)
 }
 
 
 
 
-func handleXRANGE(conn net.Conn, splitted []string) {
+func handleXRANGE(splitted []string) string {
 	streamKey := splitted[4]
 	startId := splitted[6]
 	endId := splitted[8]
@@ -124,8 +120,7 @@ func handleXRANGE(conn net.Conn, splitted []string) {
 	mu.Unlock()
 	
 	if !exists || value.keyType != "stream" {
-		conn.Write([]byte("*0\r\n"))
-		return
+		return "*0\r\n"
 	}
 	
 	var matchingEntries []StreamEntry
@@ -153,7 +148,7 @@ func handleXRANGE(conn net.Conn, splitted []string) {
 		}
 	}
 	
-	conn.Write([]byte(response))
+	return response
 }
 
 
