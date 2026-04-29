@@ -31,4 +31,13 @@ func handleEXEC(conn net.Conn, splitted []string) {
 		return
 	}
 
+
+	//now if the client is already in the transaction mode we need to handle the empty transactions
+	if len(state.queuedCommands) == 0 {
+		//and we will return the client into the normal mode again cause it execute left out
+		state.inTransaction = false
+		conn.Write([]byte("*0\r\n"))
+		return
+	}
+
 }

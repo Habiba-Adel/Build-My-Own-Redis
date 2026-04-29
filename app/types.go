@@ -27,5 +27,17 @@ type ClientState struct {
     inTransaction bool
 }
 
+type Command struct {
+    name string
+    args []string
+}
+
+type ClientState struct {
+    inTransaction   bool
+    queuedCommands  []Command
+}
+
+
+
 
 //there is a note that redis is storing the numbers as strings 
