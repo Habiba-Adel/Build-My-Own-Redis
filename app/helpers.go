@@ -121,33 +121,14 @@ func removeClient(conn net.Conn) {
 
 
 func queueCommand(state *ClientState, command string, splitted []string) {
-	args := parseArgs(splitted)
 	
-	
-	cmd := Command{
-		name: command,
-		args: args,
-	}
+	//we will pass the command as it is in the args cause the handlers 
+state.queuedCommands = append(state.queuedCommands, Command{
+        name: command,
+        args: splitted,  
+    })
 
-	state.queuedCommands = append(state.queuedCommands, cmd)
+
 }
 
 
-
-func parseArgs(splitted []string) []string {
-	var args []string
-
-	for i := 0; i < len(splitted); i++ {
-		
-		if strings.HasPrefix(splitted[i], "$") {
-			//so that means the next one for it is the arg
-			if i+1 < len(splitted) {
-				args = append(args, splitted[i+1])
-			}
-		}
-	}
-
-
-//cause the args array will have in index 0 the command name too so we will need to exclude it 
-	return args[1:]
-}
