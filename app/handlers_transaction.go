@@ -35,14 +35,14 @@ func handleEXEC(conn net.Conn, splitted []string) {
 
 
     ///now here before starting the exec logic we need first to check about the watched keys
-	 mu.Lock()
+	mu.Lock()
     aborted := false
-    for key := range state.watchedKeys {
-        if dirtyKeys[key] {
-            aborted = true
-            break
-        }
+    for key, versionAtWatch := range state.watchedKeys {
+    if keyVersions[key] != versionAtWatch {
+        aborted = true
+        break
     }
+}
     mu.Unlock()
 
 
@@ -113,7 +113,7 @@ func handleWATCH(conn net.Conn, splitted []string) string {
 
 	if state.watchedKeys == nil {
 		//if the key not existed so we will make an entity for it first
-		state.watchedKeys = make(map[string]bool)
+		state.watchedKeys = make(map[string]int)
 	}
 
 
@@ -123,15 +123,14 @@ func handleWATCH(conn net.Conn, splitted []string) string {
 	
 	//when the client making watch command it is from now making snapshot so we need to delete the dirty of the keys that this client want to watch before 
 	
-	
+	mu.Lock()
 	for i := 4; i < len(splitted); i += 2 {
         key := splitted[i]
         if key != "" {
-            state.watchedKeys[key] = true
-			//so i just here need to make it clean again before i start watching it 
-			 delete(dirtyKeys, key)
+            state.watchedKeys[key] = keyVersions[key]
         }
     }
 
+	mu.Unlock()
 	return "+OK\r\n"
 }

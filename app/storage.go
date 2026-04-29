@@ -28,7 +28,7 @@ var (
     clientsMu sync.Mutex//and we will make for it lock too cause the map is shared resource
 
 //now in boolean there is c1 can make it true and then client 2 will make it false? no once it beocming true it will still true
-    dirtyKeys     = make(map[string]bool) // tracks which keys were modified
+    keyVersions = make(map[string]int) // tracks which keys were modified
 
 )
 

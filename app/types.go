@@ -28,7 +28,7 @@ type ClientState struct {
 	queuedCommands  []Command
 
 //each connection can say for specific keys to be watched so we will store the whole keys the client asked about ti and store for it boolean if it is watched or no
-	watchedKeys map[string]bool
+	watchedKeys map[string]int
 }
 
 type Command struct {
