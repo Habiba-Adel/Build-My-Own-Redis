@@ -1,5 +1,9 @@
 package main
 
+import (
+    "net"
+    "strings"
+)
 
 
 func startReplicaHandshake(replicaOf string) {
