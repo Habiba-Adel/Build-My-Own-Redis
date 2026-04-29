@@ -13,7 +13,8 @@ func routeCommand(conn net.Conn, command string, splitted []string) {
 	//so if the client in the transaction mode and not multi and exec just store it in the queue
     if state.inTransaction &&
        command != "MULTI" &&
-       command != "EXEC" {
+       command != "EXEC" &&
+       command != "DISCARD" {
 
 		//now we just need to store it insdie the queue of the client and just go away 
         queueCommand(state, command, splitted)
@@ -77,7 +78,8 @@ func executeCommand(conn net.Conn, command string, splitted []string) string {
 		handleEXEC(conn, splitted)
 		return ""
 	case "DISCARD":
-		handleDISCARD(conn)
+		 return handleDISCARD(conn)
+
 	default:
 		return fmt.Sprintf("-ERR unknown command '%s'\r\n", command)
 	}
