@@ -47,7 +47,7 @@ func handleEXEC(conn net.Conn, splitted []string) {
 
 
 	//and then making the all watching keys for the current client empty 
-	 state.watchedKeys = nil
+	state.watchedKeys = nil
 
     if aborted {
         state.queuedCommands = nil
@@ -92,6 +92,7 @@ func handleDISCARD(conn net.Conn) string {
 		return "-ERR DISCARD without MULTI\r\n"
 	}
 
+	state.watchedKeys = nil
 	state.queuedCommands = nil
 
 	state.inTransaction = false
