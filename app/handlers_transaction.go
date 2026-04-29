@@ -76,3 +76,13 @@ func handleDISCARD(conn net.Conn) string {
 
 	return "+OK\r\n"
 }
+
+
+
+
+
+
+func handleWATCH(splitted []string) string {
+	
+	return "+OK\r\n"
+}
