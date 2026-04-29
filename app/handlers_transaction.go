@@ -82,7 +82,23 @@ func handleDISCARD(conn net.Conn) string {
 
 
 
-func handleWATCH(splitted []string) string {
-	
+func handleWATCH(conn net.Conn, splitted []string) string {
+	state := getClientState(conn)
+
+	if state.inTransaction {
+		return "-ERR WATCH inside MULTI is not allowed\r\n"
+	}
+
+	if state.watchedKeys == nil {
+		//if the key not existed so we will make an entity for it first
+		state.watchedKeys = make(map[string]bool)
+	}
+
+	//just small validation
+	if len(splitted) >= 5 {
+		key := splitted[4]
+		state.watchedKeys[key] = true
+	}
+
 	return "+OK\r\n"
 }
