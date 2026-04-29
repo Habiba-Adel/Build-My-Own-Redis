@@ -119,10 +119,17 @@ func handleWATCH(conn net.Conn, splitted []string) string {
 
 	//now the watch command can take more than one key in the same command so we need to handle them 
 	//so this loop will handle either the watch command has only one key or more than one
+	
+	
+	//when the client making watch command it is from now making snapshot so we need to delete the dirty of the keys that this client want to watch before 
+	
+	
 	for i := 4; i < len(splitted); i += 2 {
         key := splitted[i]
         if key != "" {
             state.watchedKeys[key] = true
+			//so i just here need to make it clean again before i start watching it 
+			 delete(dirtyKeys, key)
         }
     }
 
