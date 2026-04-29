@@ -49,7 +49,7 @@ func handleXADD(splitted []string) string {
 			keyType:     "stream",
 			streamValue: []StreamEntry{newEntry},
 		}
-		keyVersions[key]++
+		keyVersions[streamKey]++
 	} else {
 		if value.keyType != "stream" {
 			return "-ERR wrong type of value\r\n"
@@ -73,7 +73,7 @@ func handleXADD(splitted []string) string {
 		
 		value.streamValue = append(value.streamValue, newEntry)
 		db[streamKey] = value
-		keyVersions[key]++
+		keyVersions[streamKey]++
 	}
 	
 	// Notify waiters

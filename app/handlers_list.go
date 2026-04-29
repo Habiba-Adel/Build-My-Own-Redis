@@ -31,7 +31,7 @@ func handleRPUSH(splitted []string) string  {
 				db[listKey] = ValueType{keyType: "list", listValue: append(db[listKey].listValue, newItem)}
 			}
 		}
-		keyVersions[key]++
+		keyVersions[listKey]++
 		mu.Unlock()
 		itemsInCommand := (len(splitted) - 6) / 2
 		return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
@@ -51,7 +51,7 @@ func handleRPUSH(splitted []string) string  {
 					db[listKey] = ValueType{keyType: "list", listValue: append(db[listKey].listValue, newItem)}
 				}
 			}
-			keyVersions[key]++
+			keyVersions[listKey]++
 			mu.Unlock()
 			itemsInCommand := (len(splitted) - 6) / 2
 			return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
@@ -83,7 +83,7 @@ func handleLPUSH(splitted []string) string  {
 				db[listKey] = ValueType{keyType: "list", listValue: append([]string{newItem}, db[listKey].listValue...)}
 			}
 		}
-		keyVersions[key]++
+		keyVersions[listKey]++
 		mu.Unlock()
 		itemsInCommand := (len(splitted) - 6) / 2
 		return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
@@ -103,7 +103,7 @@ func handleLPUSH(splitted []string) string  {
 					db[listKey] = ValueType{keyType: "list", listValue: append([]string{newItem}, db[listKey].listValue...)}
 				}
 			}
-			keyVersions[key]++
+			keyVersions[listKey]++
 			mu.Unlock()
 			itemsInCommand := (len(splitted) - 6) / 2
 			return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
@@ -252,7 +252,7 @@ func handleLPOP( splitted []string) string {
 		removedItems = append(removedItems, value.listValue[0])
 		value.listValue = value.listValue[1:]
 	}
-	keyVersions[key]++
+	keyVersions[listKey]++
 	db[listKey] = value
 	mu.Unlock()
 	
