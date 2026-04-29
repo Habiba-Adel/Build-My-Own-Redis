@@ -12,7 +12,7 @@ func main() {
 	
 	// default port
     port := "6379"
-
+    replicaOf := ""
 
 	//now cause the leader-follower pattern we will need to see if the --port flag passed or no
 	//and here we will start from the 1 cause index 0 always have the program name itself
@@ -20,9 +20,23 @@ func main() {
 	 for i := 1; i < len(os.Args); i++ {
         if os.Args[i] == "--port" && i+1 < len(os.Args) {
             port = os.Args[i+1]
-            break
+			//just update the port and continue getting other options values 
+            //break
         }
+		if os.Args[i] == "--replicaof" && i+1 < len(os.Args) {
+		replicaOf = os.Args[i+1]
+     	}
     }
+
+
+	//and then update the server config file information 
+	if replicaOf != "" {//just double check
+	serverConfig.role = "slave"
+    } else {
+	serverConfig.role = "master"
+    }
+
+
 
     //and just here update rather than putting the direct port directly no use the one the client send
 	//l, err := net.Listen("tcp", "0.0.0.0:6379")
