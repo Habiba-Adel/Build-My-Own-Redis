@@ -160,3 +160,15 @@ func handleINFO(splitted []string) string {
 
 	return "$0\r\n\r\n"
 }
+
+
+
+func handleREPLCONF(splitted []string) string {
+    return "+OK\r\n"
+}
+
+
+func handlePSYNC(splitted []string) string {
+
+    return fmt.Sprintf("+FULLRESYNC %s 0\r\n", serverConfig.masterReplID)
+}
