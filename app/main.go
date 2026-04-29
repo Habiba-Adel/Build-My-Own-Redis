@@ -32,6 +32,8 @@ func main() {
 	//and then update the server config file information 
 	if replicaOf != "" {//just double check
 	serverConfig.role = "slave"
+    serverConfig.replicaOf = replicaOf
+    replication.startReplicaHandshake(replicaOf)
     } else {
 	serverConfig.role = "master"
     }
