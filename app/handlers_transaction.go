@@ -103,7 +103,7 @@ func handleDISCARD(conn net.Conn) string {
 
 
 
-
+//redis is dealing with the watch as long term state for the connection so we will need unwatch too command to handle this 
 func handleWATCH(conn net.Conn, splitted []string) string {
 	state := getClientState(conn)
 
@@ -136,7 +136,7 @@ func handleWATCH(conn net.Conn, splitted []string) string {
 }
 
 
-
+//although we clear them in the exec but that unwatch is for handle it for the long term is the connection 
 func handleUNWATCH(conn net.Conn) string {
 	state := getClientState(conn)
 
