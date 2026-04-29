@@ -44,7 +44,7 @@ func handleEXEC(conn net.Conn, splitted []string) {
 	//otherwise we will execute all queued commands and collect responses to write it in the connection
 	responses := []string{}
 	for _, cmd := range state.queuedCommands {
-		resp := executeCommand(conn, cmd.command, cmd.splitted)
+		resp := executeCommand(conn, cmd.name, cmd.args)
 		responses = append(responses, resp)
 	}
 
