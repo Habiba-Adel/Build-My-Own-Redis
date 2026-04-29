@@ -94,7 +94,6 @@ func handleDISCARD(conn net.Conn) string {
 
 	state.watchedKeys = nil
 	state.queuedCommands = nil
-
 	state.inTransaction = false
 
 	return "+OK\r\n"

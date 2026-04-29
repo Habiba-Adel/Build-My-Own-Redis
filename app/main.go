@@ -10,9 +10,25 @@ import (
 func main() {
 	fmt.Println("Logs from your program will appear here!")
 	
-	l, err := net.Listen("tcp", "0.0.0.0:6379")
+	// default port
+    port := "6379"
+
+
+	//now cause the leader-follower pattern we will need to see if the --port flag passed or no
+	//and here we will start from the 1 cause index 0 always have the program name itself
+	 for i := 1; i < len(os.Args); i++ {
+        if os.Args[i] == "--port" && i+1 < len(os.Args) {
+            port = os.Args[i+1]
+            break
+        }
+    }
+
+    //and just here update rather than putting the direct port directly no use the one the client send
+	//l, err := net.Listen("tcp", "0.0.0.0:6379")
+	 l, err := net.Listen("tcp", "0.0.0.0:"+port)
+
 	if err != nil {
-		fmt.Println("failed to bind to port 6379", err.Error())
+	 fmt.Println("failed to bind to port", port, err.Error())
 		os.Exit(1)
 	}
 	defer l.Close()
