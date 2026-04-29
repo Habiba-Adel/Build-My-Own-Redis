@@ -18,7 +18,7 @@ func parseStreamRangeID(id string) (int, int) {
 	return ms, seq
 }
 
-// For XADD: generate or validate stream IDs (FIXED)
+// For XADD: generate or validate stream IDs 
 func generateStreamID(streamKey, entryID string) (string, bool, string) {
 	var ms, seq int
 	

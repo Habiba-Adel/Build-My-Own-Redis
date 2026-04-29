@@ -75,6 +75,8 @@ func handleConnection(conn net.Conn) {
 			handleXRANGE(conn, splitted)
 		case "XREAD":
 			handleXREAD(conn, splitted)
+		case "INCR":
+			handleINCR(conn, splitted)
 		default:
 			conn.Write([]byte(fmt.Sprintf("-ERR unknown command '%s'\r\n", command)))
 		}

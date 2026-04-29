@@ -1,3 +1,6 @@
+// this file hasing the all structs and types we need it in the code 
+
+
 package main
 
 import "time"
@@ -18,3 +21,6 @@ type ValueType struct {
 	listValue   []string
 	streamValue []StreamEntry
 }
+
+
+//there is a note that redis is storing the numbers as strings 
