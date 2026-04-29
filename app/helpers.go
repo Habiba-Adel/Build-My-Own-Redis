@@ -122,7 +122,7 @@ func removeClient(conn net.Conn) {
 
 func queueCommand(state *ClientState, command string, splitted []string) {
 	
-	//we will pass the command as it is in the args cause the handlers 
+	//we will pass the command as it is in the args cause the handlers already handled the coming in specific way 
 state.queuedCommands = append(state.queuedCommands, Command{
         name: command,
         args: splitted,  

@@ -76,6 +76,8 @@ func executeCommand(conn net.Conn, command string, splitted []string) string {
 	case "EXEC":
 		handleEXEC(conn, splitted)
 		return ""
+	case "DISCARD":
+		handleDISCARD(conn)
 	default:
 		return fmt.Sprintf("-ERR unknown command '%s'\r\n", command)
 	}

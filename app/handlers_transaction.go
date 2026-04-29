@@ -59,3 +59,20 @@ func handleEXEC(conn net.Conn, splitted []string) {
 	conn.Write([]byte(result))
 
 }
+
+
+
+
+func handleDISCARD(conn net.Conn) string {
+	state := getClientState(conn)
+
+	if !state.inTransaction {
+		return "-ERR DISCARD without MULTI\r\n"
+	}
+
+	state.queuedCommands = nil
+
+	state.inTransaction = false
+
+	return "+OK\r\n"
+}
