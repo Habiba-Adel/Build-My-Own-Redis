@@ -134,3 +134,14 @@ func handleWATCH(conn net.Conn, splitted []string) string {
 	mu.Unlock()
 	return "+OK\r\n"
 }
+
+
+
+func handleUNWATCH(conn net.Conn) string {
+	state := getClientState(conn)
+
+	//make new one which will already delete the previous ones
+	state.watchedKeys = make(map[string]int)
+
+	return "+OK\r\n"
+}
