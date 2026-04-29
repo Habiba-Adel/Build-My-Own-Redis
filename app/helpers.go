@@ -126,6 +126,7 @@ func queueCommand(state *ClientState, command string, splitted []string) {
 //not all the commands will be queued some of them is like the watch command
     if command == "watch"{
 		handleWATCH(conn,splitted)
+		return
 	}
 
 	//we will pass the command as it is in the args cause the handlers already handled the coming in specific way 
