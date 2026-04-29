@@ -50,5 +50,11 @@ func startReplicaHandshake(replicaOf string, replicaPort string) {
         return
     }
 
-    // Next stage will add PSYNC
+    // Step 4: PSYNC ? -1 in teh first time the replica sending ? -1 cause he didnot know yet the master id
+    conn.Write([]byte("*3\r\n$5\r\nPSYNC\r\n$1\r\n?\r\n$2\r\n-1\r\n"))
+
+    // (Optional) Read the master's response to keep connection clean; ignore it for now.
+    // The test does not require processing it, but reading avoids potential deadlock.
+    // The master will respond with something like "+FULLRESYNC <REPL_ID> 0\r\n"
+    _, _ = reader.ReadString('\n')
 }
