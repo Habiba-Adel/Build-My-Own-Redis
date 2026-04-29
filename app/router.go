@@ -84,6 +84,8 @@ func executeCommand(conn net.Conn, command string, splitted []string) string {
 	    return handleWATCH(conn, splitted)
 	case "UNWATCH":
 	    return handleUNWATCH(conn)
+	case "INFO":
+     	return handleINFO(splitted)
 	default:
 		return fmt.Sprintf("-ERR unknown command '%s'\r\n", command)
 	}

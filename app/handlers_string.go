@@ -133,3 +133,22 @@ func handleINCR( splitted []string) string {
 	// and here we return the updated current value
 	return fmt.Sprintf(":%d\r\n", current)
 }
+
+
+
+func handleINFO(splitted []string) string {
+
+	if len(splitted) >= 3 {
+		section := ""
+		if len(splitted) >= 5 {
+			section = strings.ToLower(splitted[4])
+		}
+
+		if section == "replication" {
+			body := "role:master\r\n"
+			return fmt.Sprintf("$%d\r\n%s", len(body), body)
+		}
+	}
+
+	return "$0\r\n\r\n"
+}

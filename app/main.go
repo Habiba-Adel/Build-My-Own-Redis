@@ -16,6 +16,7 @@ func main() {
 
 	//now cause the leader-follower pattern we will need to see if the --port flag passed or no
 	//and here we will start from the 1 cause index 0 always have the program name itself
+	//and casue the flag option its place not fixed in the next index so we need to loop over all args 
 	 for i := 1; i < len(os.Args); i++ {
         if os.Args[i] == "--port" && i+1 < len(os.Args) {
             port = os.Args[i+1]
