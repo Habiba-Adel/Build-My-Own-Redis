@@ -10,15 +10,14 @@ import (
 
 
 // handleMULTI starts a transaction and entering the client in the transaction mode
-func handleMULTI(conn net.Conn, splitted []string) {
+func handleMULTI(conn net.Conn) string {
 	state := getClientState(conn)
 	if state.inTransaction {//and if the client is already in the transaction mode we will need to error him 
-		conn.Write([]byte("-ERR MULTI calls can not be nested\r\n"))
-		return
+		return "-ERR MULTI calls can not be nested\r\n"
 	}
 
 	state.inTransaction = true
-	conn.Write([]byte("+OK\r\n"))
+	return "+OK\r\n"
 }
 
 

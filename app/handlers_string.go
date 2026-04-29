@@ -46,11 +46,12 @@ func handleSET(splitted []string) string {
 
 
 func handleGET( splitted []string) string {
+	key := splitted[4]
+
 	mu.Lock()
 	value, exists := db[key]
 	mu.Unlock()
 
-	key := splitted[4]
 	
 	if !exists || (!value.valueexpire.expireTime.IsZero() && time.Now().After(value.valueexpire.expireTime)) {
 		return "$-1\r\n"
