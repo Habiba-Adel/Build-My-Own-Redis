@@ -34,6 +34,28 @@ func handleEXEC(conn net.Conn, splitted []string) {
 	state.inTransaction = false
 
 
+    ///now here before starting the exec logic we need first to check about the watched keys
+	 mu.Lock()
+    aborted := false
+    for key := range state.watchedKeys {
+        if dirtyKeys[key] {
+            aborted = true
+            break
+        }
+    }
+    mu.Unlock()
+
+
+	//and then making the all watching keys for the current client empty 
+	 state.watchedKeys = nil
+
+    if aborted {
+        state.queuedCommands = nil
+        conn.Write([]byte("*-1\r\n"))
+        return
+    }
+
+
 	//now if the client is already in the transaction mode we need to handle the empty transactions
 	if len(state.queuedCommands) == 0 {
 		conn.Write([]byte("*0\r\n"))
@@ -94,11 +116,15 @@ func handleWATCH(conn net.Conn, splitted []string) string {
 		state.watchedKeys = make(map[string]bool)
 	}
 
-	//just small validation
-	if len(splitted) >= 5 {
-		key := splitted[4]
-		state.watchedKeys[key] = true
-	}
+
+	//now the watch command can take more than one key in the same command so we need to handle them 
+	//so this loop will handle either the watch command has only one key or more than one
+	for i := 4; i < len(splitted); i += 2 {
+        key := splitted[i]
+        if key != "" {
+            state.watchedKeys[key] = true
+        }
+    }
 
 	return "+OK\r\n"
 }

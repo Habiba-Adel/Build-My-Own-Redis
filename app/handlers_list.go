@@ -31,6 +31,7 @@ func handleRPUSH(splitted []string) string  {
 				db[listKey] = ValueType{keyType: "list", listValue: append(db[listKey].listValue, newItem)}
 			}
 		}
+		dirtyKeys[listKey] = true
 		mu.Unlock()
 		itemsInCommand := (len(splitted) - 6) / 2
 		return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
@@ -50,6 +51,7 @@ func handleRPUSH(splitted []string) string  {
 					db[listKey] = ValueType{keyType: "list", listValue: append(db[listKey].listValue, newItem)}
 				}
 			}
+			dirtyKeys[listKey] = true
 			mu.Unlock()
 			itemsInCommand := (len(splitted) - 6) / 2
 			return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
@@ -81,6 +83,7 @@ func handleLPUSH(splitted []string) string  {
 				db[listKey] = ValueType{keyType: "list", listValue: append([]string{newItem}, db[listKey].listValue...)}
 			}
 		}
+		dirtyKeys[listKey] = true
 		mu.Unlock()
 		itemsInCommand := (len(splitted) - 6) / 2
 		return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
@@ -100,6 +103,7 @@ func handleLPUSH(splitted []string) string  {
 					db[listKey] = ValueType{keyType: "list", listValue: append([]string{newItem}, db[listKey].listValue...)}
 				}
 			}
+			dirtyKeys[listKey] = true
 			mu.Unlock()
 			itemsInCommand := (len(splitted) - 6) / 2
 			return fmt.Sprintf(":%d\r\n", itemsInCommand+currentSize)
@@ -248,6 +252,7 @@ func handleLPOP( splitted []string) string {
 		removedItems = append(removedItems, value.listValue[0])
 		value.listValue = value.listValue[1:]
 	}
+	dirtyKeys[listKey] = true
 	db[listKey] = value
 	mu.Unlock()
 	

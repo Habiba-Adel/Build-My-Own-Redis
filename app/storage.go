@@ -26,6 +26,10 @@ var (
 	//and the key will be the client connection cause each client will have its own unique connection
 	clients = make(map[net.Conn]*ClientState)
     clientsMu sync.Mutex//and we will make for it lock too cause the map is shared resource
+
+//now in boolean there is c1 can make it true and then client 2 will make it false? no once it beocming true it will still true
+    dirtyKeys     = make(map[string]bool) // tracks which keys were modified
+
 )
 
 

@@ -49,6 +49,7 @@ func handleXADD(splitted []string) string {
 			keyType:     "stream",
 			streamValue: []StreamEntry{newEntry},
 		}
+		dirtyKeys[streamKey] = true
 	} else {
 		if value.keyType != "stream" {
 			return "-ERR wrong type of value\r\n"
@@ -72,6 +73,7 @@ func handleXADD(splitted []string) string {
 		
 		value.streamValue = append(value.streamValue, newEntry)
 		db[streamKey] = value
+		dirtyKeys[streamKey] = true
 	}
 	
 	// Notify waiters

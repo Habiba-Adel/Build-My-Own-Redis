@@ -28,6 +28,8 @@ func handleSET(splitted []string) string {
 	
 	key := splitted[4]
 	value := splitted[6]
+
+	dirtyKeys[key] = true 
 	
 	if len(splitted) > 8 && strings.ToUpper(splitted[8]) == "PX" {
 		expireSeconds := splitted[10]
@@ -119,6 +121,9 @@ func handleINCR( splitted []string) string {
 	//and then converting it back into string
 	newValue := strconv.Itoa(current)
 
+	dirtyKeys[key] = true
+
+	
 	// Store back 
 	db[key] = ValueType{
 		keyType:     "string",
