@@ -77,6 +77,8 @@ func handleConnection(conn net.Conn) {
 			handleXREAD(conn, splitted)
 		case "INCR":
 			handleINCR(conn, splitted)
+		case "MULTI":
+			handleMULTI(conn, splitted)
 		default:
 			conn.Write([]byte(fmt.Sprintf("-ERR unknown command '%s'\r\n", command)))
 		}

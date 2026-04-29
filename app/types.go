@@ -22,5 +22,10 @@ type ValueType struct {
 	streamValue []StreamEntry
 }
 
+//now each client in redis can be in transaction mode or in the normal mode so i need to know 
+type ClientState struct {
+    inTransaction bool
+}
+
 
 //there is a note that redis is storing the numbers as strings 

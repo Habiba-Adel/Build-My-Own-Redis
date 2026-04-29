@@ -87,3 +87,31 @@ func generateStreamID(streamKey, entryID string) (string, bool, string) {
 	
 	return fmt.Sprintf("%d-%d", ms, seq), true, ""
 }
+
+
+
+// this helper functions for the transactions commands
+func getClientState(conn net.Conn) *ClientState {
+	//it takes the key which is conn and return the pointer of the struct object cause when making edits on it to be saved 
+    clientsMu.Lock()
+    defer clientsMu.Unlock()
+
+    state, exists := clients[conn]
+	//and this is lazt initilization just make it when it is asked 
+    if !exists {
+        state = &ClientState{}
+		//just make one and save its pointer in the map
+        clients[conn] = state
+    }
+
+    return state
+}
+
+
+func removeClient(conn net.Conn) {
+    clientsMu.Lock()
+    delete(clients, conn)
+    clientsMu.Unlock()
+}
+
+

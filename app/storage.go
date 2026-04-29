@@ -19,6 +19,12 @@ var (
 	
 	streamWaiters = make(map[string][]chan struct{})//and here we just juse the channel for signals
 	streamSeq     = make(map[string]map[int]int)
+
+
+	//for handling the transactions section we need to save and know each client state
+	//and the key will be the client connection cause each client will have its own unique connection
+	var clients = make(map[net.Conn]*ClientState)
+    var clientsMu sync.Mutex//and we will make for it lock too cause the map is shared resource
 )
 
 
