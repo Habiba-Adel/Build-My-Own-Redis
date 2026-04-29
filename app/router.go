@@ -1,5 +1,9 @@
 package main
 
+import(
+	"net"
+	"fmt"
+)
 
 //here it just the function that to can know and control if the command will be excuted immediately or no based on the client state
 
