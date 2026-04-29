@@ -45,44 +45,10 @@ func handleConnection(conn net.Conn) {
 		}
 		
 		command := strings.ToUpper(splitted[2])
+
+		routeCommand(conn,command ,splitted)
 		
-		switch command {
-		case "PING":
-			handlePING(conn, splitted)
-		case "ECHO":
-			handleECHO(conn, splitted)
-		case "SET":
-			handleSET(conn, splitted)
-		case "GET":
-			handleGET(conn, splitted)
-		case "RPUSH":
-			handleRPUSH(conn, splitted)
-		case "LPUSH":
-			handleLPUSH(conn, splitted)
-		case "LRANGE":
-			handleLRANGE(conn, splitted)
-		case "LLEN":
-			handleLLEN(conn, splitted)
-		case "LPOP":
-			handleLPOP(conn, splitted)
-		case "BLPOP":
-			handleBLPOP(conn, splitted)
-		case "TYPE":
-			handleTYPE(conn, splitted)
-		case "XADD":
-			handleXADD(conn, splitted)
-		case "XRANGE":
-			handleXRANGE(conn, splitted)
-		case "XREAD":
-			handleXREAD(conn, splitted)
-		case "INCR":
-			handleINCR(conn, splitted)
-		case "MULTI":
-			handleMULTI(conn, splitted)
-		case "EXEC":
-			handleEXEC(conn, splitted)
-		default:
-			conn.Write([]byte(fmt.Sprintf("-ERR unknown command '%s'\r\n", command)))
-		}
-	}
-}
+		
+	}//end of the for loop of the client
+
+}//end of the function
