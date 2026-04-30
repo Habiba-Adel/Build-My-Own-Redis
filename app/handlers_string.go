@@ -191,7 +191,7 @@ func sendEmptyRDB(conn net.Conn) {
 }
 
 
-func handlePSYNC(conn net.Conn , splitted []string) string {
+func handlePSYNC(conn net.Conn , splitted []string)  {
 
 
 	//here when the replica sends psync ? -1 it tells the master that it doesnot have any data send to me snapshot of your current data as rdb file and the master understand that there is required full sync
