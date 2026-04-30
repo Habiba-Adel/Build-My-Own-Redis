@@ -25,6 +25,7 @@ func startReplicaHandshake(replicaOf string, replicaPort string) {
     reader := bufio.NewReader(conn)
 
     // Step 1: PING and the master will respond with pong
+    //here just testing the connection and the master is existed 
     conn.Write([]byte("*1\r\n$4\r\nPING\r\n"))
     resp, err := reader.ReadString('\n')
     if err != nil || !strings.HasPrefix(resp, "+PONG") {
@@ -33,6 +34,7 @@ func startReplicaHandshake(replicaOf string, replicaPort string) {
     }
 
     // Step 2: REPLCONF listening-port <port>
+    //and then here we need to take info about the master
     replconf1 := fmt.Sprintf("*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n$%d\r\n%s\r\n",
         len(replicaPort), replicaPort)
     conn.Write([]byte(replconf1))
@@ -50,7 +52,7 @@ func startReplicaHandshake(replicaOf string, replicaPort string) {
         return
     }
 
-    // Step 4: PSYNC ? -1 in teh first time the replica sending ? -1 cause he didnot know yet the master id
+    //here in the psync in the fist time when it sends ? -1 it tells the master that it dlesnot have any data yet
     conn.Write([]byte("*3\r\n$5\r\nPSYNC\r\n$1\r\n?\r\n$2\r\n-1\r\n"))
 
     // (Optional) Read the master's response to keep connection clean; ignore it for now.
@@ -58,3 +60,11 @@ func startReplicaHandshake(replicaOf string, replicaPort string) {
     // The master will respond with something like "+FULLRESYNC <REPL_ID> 0\r\n"
     _, _ = reader.ReadString('\n')
 }
+
+
+
+
+
+
+// the RDB is a snapshot from the current data that redis is tore it now in the memory and then it load it and put it in file
+//to can send this snapshot for the replica to become both of them sync

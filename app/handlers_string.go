@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"encoding/base64"
 )
 
 func handlePING(splitted []string) string {
@@ -162,13 +163,41 @@ func handleINFO(splitted []string) string {
 }
 
 
-
+//this the replica sending it twice with different arguments in the step 2 of the handshake
 func handleREPLCONF(splitted []string) string {
     return "+OK\r\n"
 }
 
 
+
+func sendEmptyRDB(conn net.Conn) {
+	//this is just for now empty rdb file
+    rdbBase64 := "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
+
+	//convert the data that we have in the memory to binary to send it 
+    data, err := base64.StdEncoding.DecodeString(rdbBase64)
+    if err != nil {
+        fmt.Println("decode error:", err)
+        return
+    }
+
+    // send length
+    header := fmt.Sprintf("$%d\r\n", len(data))
+    conn.Write([]byte(header))
+
+    // send binary data
+    conn.Write(data)
+}
+
+
 func handlePSYNC(splitted []string) string {
 
-    return fmt.Sprintf("+FULLRESYNC %s 0\r\n", serverConfig.masterReplID)
+
+	//here when the replica sends psync ? -1 it tells the master that it doesnot have any data send to me snapshot of your current data as rdb file and the master understand that there is required full sync
+    response := fmt.Sprintf("+FULLRESYNC %s 0\r\n", serverConfig.masterReplID)
+    conn.Write([]byte(response))
+
+    sendEmptyRDB(conn)
+
+
 }
