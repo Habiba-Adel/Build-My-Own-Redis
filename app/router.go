@@ -89,7 +89,8 @@ func executeCommand(conn net.Conn, command string, splitted []string) string {
 	case "REPLCONF":
        return handleREPLCONF(splitted)
 	case "PSYNC":
-       return handlePSYNC(splitted)
+       handlePSYNC(conn , splitted)
+	   return ""
 	default:
 		return fmt.Sprintf("-ERR unknown command '%s'\r\n", command)
 	}
