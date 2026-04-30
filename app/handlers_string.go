@@ -201,4 +201,12 @@ func handlePSYNC(conn net.Conn , splitted []string)  {
     sendEmptyRDB(conn)
 
 
+
+	//here any connection recieve to here it means it is replica want to connect to the master 
+	//so here cause this is the last step in the handshake so we will need to add this replica as one of the master replicas in the shared respurce we define it
+	replicasMu.Lock()
+    replicas = append(replicas, conn)
+    replicasMu.Unlock()
+
+
 }

@@ -29,6 +29,22 @@ func routeCommand(conn net.Conn, command string, splitted []string) {
 	if resp != "" {
 		conn.Write([]byte(resp))
 	}
+
+
+	//here rather than going to edit in each handler function the cleanest way is to write and check about it here
+	//propagate write commands to replicas and cause the code is shared and will be passed through the master and replica so the replica will no found in the replications so 
+	//it is out
+    if writeCommands[command] {
+        var args []string
+        args = append(args, command)
+        for i := 4; i < len(splitted); i += 2 {
+            if splitted[i] != "" {
+                args = append(args, splitted[i])
+            }
+        }
+		//appending the format and then sending it back into the function that replicate to all the replicas of the master
+        propagateToReplicas(args)
+    }
    
 }
 
@@ -95,3 +111,7 @@ func executeCommand(conn net.Conn, command string, splitted []string) string {
 		return fmt.Sprintf("-ERR unknown command '%s'\r\n", command)
 	}
 }
+
+
+//now after the command executed we need to check if the command is written or no cause if it is written and change on the data so we will need to
+//propogate it into the other replicase

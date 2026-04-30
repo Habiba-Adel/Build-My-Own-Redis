@@ -30,6 +30,10 @@ var (
 //now in boolean there is c1 can make it true and then client 2 will make it false? no once it beocming true it will still true
     keyVersions = make(map[string]int) // tracks which keys were modified
 
+
+	//for the replication relationship
+	replicas   = make([]net.Conn, 0)
+    replicasMu sync.Mutex
 )
 
 
@@ -44,3 +48,15 @@ second is to sending just a singnal to notify the reciever that there is an even
 
 
 */
+
+
+
+var writeCommands = map[string]bool{
+    "SET":   true,
+    "DEL":   true,
+    "INCR":  true,
+    "RPUSH": true,
+    "LPUSH": true,
+    "LPOP":  true,
+    "XADD":  true,
+}
