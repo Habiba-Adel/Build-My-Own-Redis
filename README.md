@@ -135,21 +135,26 @@ This project implements a Redis-compatible server supporting the RESP (Redis Ser
 | 🔄 | ZREM — remove a member |
 
 ---
-
 ## 🏗️ Architecture
+
+```
 app/
-├── main.go                  # Server entry point, port config, connection handling
+├── main.go                  # Server entry point and connection handling
 ├── router.go                # Command routing and write propagation
-├── shared_resources.go      # Global state: db, mutexes, replicas, keyVersions
+├── storage.go               # Global state: db, mutexes, replicas, keyVersions
 ├── types.go                 # Structs: ValueType, ClientState, Command, StreamEntry
-├── utils.go                 # Helpers: RESP parsing, stream ID generation
+├── server_config.go         # Server configuration: port, role, replication ID
+├── helpers.go               # Helper utilities and shared functions
+├── resp.go                  # RESP protocol parsing and encoding
 ├── handlers_string.go       # PING, ECHO, SET, GET, TYPE, INCR, INFO, REPLCONF, PSYNC
 ├── handlers_list.go         # RPUSH, LPUSH, LRANGE, LLEN, LPOP, BLPOP
 ├── handlers_stream.go       # XADD, XRANGE, XREAD (blocking + non-blocking)
 ├── handlers_transaction.go  # MULTI, EXEC, DISCARD, WATCH, UNWATCH
 ├── propagation.go           # Master→Replica command propagation
-└── replication.go           # Replica handshake + listen to master
-
+├── handshake.go             # Replica handshake + listen to master
+├── master.go                # Master-side replication logic
+└── ack.go                   # REPLCONF GETACK / WAIT acknowledgment handling
+```
 ---
 
 ## 🧠 Key Concepts Implemented
